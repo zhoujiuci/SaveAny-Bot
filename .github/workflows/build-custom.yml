@@ -1,0 +1,56 @@
+name: Build Fork Image
+
+on:
+  push:
+    branches:
+      - feat/batch-ops
+    tags:
+      - 'custom-v*'
+  workflow_dispatch:
+
+concurrency:
+  group: fork-image-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Metadata
+        id: meta
+        run: |
+          echo "short_sha=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+          echo "build_time=$(date -u +'%Y-%m-%dT%H:%M:%SZ')" >> "$GITHUB_OUTPUT"
+
+      - name: Login to GHCR
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: ./Dockerfile
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ghcr.io/zhoujiuci/saveany-bot:latest
+            ghcr.io/zhoujiuci/saveany-bot:sha-${{ steps.meta.outputs.short_sha }}
+          build-args: |
+            VERSION=custom-${{ steps.meta.outputs.short_sha }}
+            GitCommit=${{ steps.meta.outputs.short_sha }}
+            BuildTime=${{ steps.meta.outputs.build_time }}
