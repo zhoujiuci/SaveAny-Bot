@@ -11,7 +11,10 @@
   overflow: hidden;
   padding: 32px;
   color: var(--ink-text);
-  background: var(--ink);
+  background:
+    radial-gradient(640px 420px at 18% 10%, rgba(79, 110, 247, 0.3), transparent 70%),
+    radial-gradient(520px 380px at 86% 92%, rgba(59, 130, 246, 0.18), transparent 72%),
+    linear-gradient(155deg, var(--sidebar) 0%, var(--sidebar-2) 100%);
 }
 
 .login-preferences {
@@ -28,7 +31,7 @@
   inset: 0;
   width: 100%;
   height: 100%;
-  color: rgba(237, 240, 244, 0.09);
+  color: rgba(160, 184, 255, 0.1);
   pointer-events: none;
 }
 
@@ -58,9 +61,9 @@
   padding: 32px;
   color: var(--text);
   background: var(--surface);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 18px;
-  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.34);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 20px;
+  box-shadow: 0 34px 90px rgba(2, 6, 20, 0.42);
   animation: login-card-in var(--duration-slow) var(--ease-smooth-out) backwards;
 }
 
@@ -128,26 +131,27 @@
   align-items: center;
   gap: 10px;
   color: var(--text);
-  font-size: 16px;
-  font-weight: 600;
+  font-size: 17px;
+  font-weight: 650;
 }
 
 .login-brand-mark {
-  color: var(--ink-text);
-  background: var(--ink);
-  border-color: var(--ink);
+  color: #fff;
+  background: var(--primary-gradient);
+  border-color: transparent;
+  box-shadow: 0 8px 20px rgba(var(--accent-rgb), 0.28);
 }
 
 .login-heading {
-  margin-top: 36px;
+  margin-top: 34px;
 }
 
 .login-heading h1 {
   color: var(--text);
-  font-size: 28px;
-  font-weight: 500;
-  letter-spacing: -0.025em;
-  line-height: 1.15;
+  font-size: 30px;
+  font-weight: 650;
+  letter-spacing: -0.035em;
+  line-height: 1.12;
 }
 
 .login-form {

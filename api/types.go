@@ -170,6 +170,34 @@ type TasksListResponse struct {
 	Total int64              `json:"total"`
 }
 
+type BatchTaskRequest struct {
+	TaskIDs []string `json:"task_ids,omitempty"`
+	Status  string   `json:"status,omitempty"`
+	Type    string   `json:"type,omitempty"`
+	AfterID uint     `json:"after_id,omitempty"`
+	Limit   int      `json:"limit,omitempty"`
+	DryRun  bool     `json:"dry_run,omitempty"`
+}
+
+type BatchTaskItemResult struct {
+	TaskID    string `json:"task_id"`
+	Result    string `json:"result"`
+	Code      string `json:"code,omitempty"`
+	Message   string `json:"message,omitempty"`
+	NewTaskID string `json:"new_task_id,omitempty"`
+	FileCount int    `json:"file_count,omitempty"`
+}
+
+type BatchTaskResponse struct {
+	Matched     int                   `json:"matched"`
+	Succeeded   int                   `json:"succeeded"`
+	Skipped     int                   `json:"skipped"`
+	Failed      int                   `json:"failed"`
+	Items       []BatchTaskItemResult `json:"items"`
+	NextAfterID uint                  `json:"next_after_id,omitempty"`
+	HasMore     bool                  `json:"has_more"`
+}
+
 type UserStorageFilter struct {
 	StorageIDs   []uint             `json:"storage_ids"`
 	StorageNames []string           `json:"storage_names,omitempty"`

@@ -5,6 +5,7 @@ import { ApiError, errorMessage, storagesApi, tasksApi, uploadsApi } from '../ap
 import { useRoute, useRouter } from 'vue-router'
 import AppIcon from '../components/AppIcon.vue'
 import AppSelect from '../components/AppSelect.vue'
+import LoadingButton from '../components/LoadingButton.vue'
 import PageHeader from '../components/PageHeader.vue'
 import PageLoading from '../components/PageLoading.vue'
 import TaskForm from '../components/TaskForm.vue'
@@ -14,6 +15,8 @@ import { useModalHeightTransition } from '../composables/useModalHeightTransitio
 import { useConfirmStore } from '../stores/confirm'
 import { useToastStore } from '../stores/toasts'
 import type {
+  BatchTaskRequest,
+  BatchTaskResponse,
   CreateTaskRequest,
   StorageRecord,
   TaskItem,
@@ -33,6 +36,9 @@ const total = ref(0)
 const statusFilter = ref('')
 const typeFilter = ref('')
 const busyId = ref('')
+const selectedIds = ref<string[]>([])
+const batchAction = ref('')
+const batchBusy = computed(() => batchAction.value !== '')
 const loaded = ref(false)
 const createOpen = ref(false)
 const creating = ref(false)
@@ -75,6 +81,8 @@ async function load() {
     const data = await tasksApi.list({ status: statusFilter.value, type: typeFilter.value, limit: 100 })
     tasks.value = data.tasks ?? []
     total.value = data.total ?? 0
+    const visible = new Set(tasks.value.map((task) => task.task_id))
+    selectedIds.value = selectedIds.value.filter((id) => visible.has(id))
   } catch (err) {
     toast.push(errorMessage(err), 'error', 6000)
   } finally {
@@ -300,6 +308,124 @@ async function remove(taskId: string) {
     busyId.value = ''
   }
 }
+
+const BATCH_PAGE_LIMIT = 20
+const BATCH_MAX_PAGES = 500
+
+async function executeBatch(
+  call: (input: BatchTaskRequest) => Promise<BatchTaskResponse>,
+  base: BatchTaskRequest,
+): Promise<{ succeeded: number; skipped: number; failed: number }> {
+  const totals = { succeeded: 0, skipped: 0, failed: 0 }
+  const add = (res: BatchTaskResponse) => {
+    totals.succeeded += res.succeeded ?? 0
+    totals.skipped += res.skipped ?? 0
+    totals.failed += res.failed ?? 0
+  }
+  if (base.task_ids && base.task_ids.length > 0) {
+    add(await call({ ...base, dry_run: false, after_id: undefined, limit: undefined }))
+    return totals
+  }
+  let afterID = 0
+  for (let page = 0; page < BATCH_MAX_PAGES; page++) {
+    const res = await call({
+      ...base,
+      dry_run: false,
+      after_id: afterID || undefined,
+      limit: BATCH_PAGE_LIMIT,
+    })
+    add(res)
+    if (!res.has_more) break
+    if (!res.next_after_id || res.next_after_id <= afterID) break
+    afterID = res.next_after_id
+  }
+  return totals
+}
+
+async function runBatchRetry(base: BatchTaskRequest) {
+  if (batchBusy.value) return
+  batchAction.value = base.task_ids ? 'retry-selected' : 'retry-all'
+  try {
+    const preflight = await tasksApi.batchRetry({ ...base, dry_run: true })
+    const count = preflight.matched ?? 0
+    if (count <= 0) {
+      toast.push(t('tasks.batch.nothingRetry'), 'info')
+      return
+    }
+    const confirmed = await confirm.ask({
+      title: t('tasks.confirm.batchRetryTitle'),
+      message: t('tasks.confirm.batchRetryMessage', { count }),
+      confirmText: t('tasks.confirm.batchRetryConfirm'),
+    })
+    if (!confirmed) return
+    const totals = await executeBatch((input) => tasksApi.batchRetry(input), base)
+    toast.push(
+      t('tasks.batch.retrySummary', totals),
+      totals.failed > 0 ? 'error' : totals.succeeded > 0 ? 'success' : 'info',
+      6000,
+    )
+    if (base.task_ids) selectedIds.value = []
+    await load()
+  } catch (err) {
+    toast.push(errorMessage(err), 'error', 6000)
+  } finally {
+    batchAction.value = ''
+  }
+}
+
+async function runBatchDelete(base: BatchTaskRequest) {
+  if (batchBusy.value) return
+  batchAction.value = base.task_ids ? 'delete-selected' : 'delete-all'
+  try {
+    const preflight = await tasksApi.batchDelete({ ...base, dry_run: true })
+    const count = preflight.matched ?? 0
+    if (count <= 0) {
+      toast.push(t('tasks.batch.nothingDelete'), 'info')
+      return
+    }
+    const confirmed = await confirm.ask({
+      title: t('tasks.confirm.batchDeleteTitle'),
+      message: t('tasks.confirm.batchDeleteMessage', { count }),
+      confirmText: t('tasks.confirm.batchDeleteConfirm'),
+      danger: true,
+    })
+    if (!confirmed) return
+    const totals = await executeBatch((input) => tasksApi.batchDelete(input), base)
+    if (base.task_ids) selectedIds.value = []
+    toast.push(
+      t('tasks.batch.deleteSummary', totals),
+      totals.failed > 0 ? 'error' : totals.succeeded > 0 ? 'success' : 'info',
+      6000,
+    )
+    await load()
+  } catch (err) {
+    toast.push(errorMessage(err), 'error', 6000)
+  } finally {
+    batchAction.value = ''
+  }
+}
+
+function retrySelected() {
+  if (selectedIds.value.length === 0) return
+  void runBatchRetry({ task_ids: [...selectedIds.value] })
+}
+
+function deleteSelected() {
+  if (selectedIds.value.length === 0) return
+  void runBatchDelete({ task_ids: [...selectedIds.value] })
+}
+
+function retryAllFailed() {
+  void runBatchRetry({ status: 'failed' })
+}
+
+function deleteAllFailed() {
+  void runBatchDelete({ status: 'failed' })
+}
+
+function clearSelection() {
+  selectedIds.value = []
+}
 </script>
 
 <template>
@@ -328,6 +454,53 @@ async function remove(taskId: string) {
       </div>
       <div class="filter-spacer"></div>
       <span v-if="loaded" class="count">{{ t('tasks.count', { total }) }}</span>
+      <div class="task-batch-global">
+        <LoadingButton
+          class="small"
+          :loading="batchAction === 'retry-all'"
+          :disabled="batchBusy"
+          @click="retryAllFailed"
+        >
+          <AppIcon name="refresh" :size="14" />
+          {{ t('tasks.batch.retryAllFailed') }}
+        </LoadingButton>
+        <LoadingButton
+          class="small danger"
+          :loading="batchAction === 'delete-all'"
+          :disabled="batchBusy"
+          @click="deleteAllFailed"
+        >
+          <AppIcon name="trash" :size="14" />
+          {{ t('tasks.batch.deleteAllFailed') }}
+        </LoadingButton>
+      </div>
+    </div>
+
+    <div v-if="selectedIds.length > 0" class="task-batch-toolbar">
+      <span class="task-batch-count">{{ t('tasks.batch.selected', { count: selectedIds.length }) }}</span>
+      <div class="task-batch-actions">
+        <LoadingButton
+          class="small"
+          :loading="batchAction === 'retry-selected'"
+          :disabled="batchBusy"
+          @click="retrySelected"
+        >
+          <AppIcon name="refresh" :size="14" />
+          {{ t('tasks.batch.retrySelected') }}
+        </LoadingButton>
+        <LoadingButton
+          class="small danger"
+          :loading="batchAction === 'delete-selected'"
+          :disabled="batchBusy"
+          @click="deleteSelected"
+        >
+          <AppIcon name="trash" :size="14" />
+          {{ t('tasks.batch.deleteSelected') }}
+        </LoadingButton>
+        <button class="btn ghost small" type="button" :disabled="batchBusy" @click="clearSelection">
+          {{ t('tasks.batch.clearSelection') }}
+        </button>
+      </div>
     </div>
 
     <PageLoading v-if="!loaded" :rows="4" />
@@ -335,6 +508,8 @@ async function remove(taskId: string) {
       v-else
       :tasks="tasks"
       :busy-id="busyId"
+      :selected-ids="selectedIds"
+      @update:selected-ids="selectedIds = $event"
       @cancel="cancel"
       @metadata="openMetadata"
       @remove="remove"

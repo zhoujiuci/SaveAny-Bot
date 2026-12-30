@@ -59,6 +59,34 @@ export interface TaskListResponse {
   total: number
 }
 
+export interface BatchTaskRequest {
+  task_ids?: string[]
+  status?: string
+  type?: string
+  after_id?: number
+  limit?: number
+  dry_run?: boolean
+}
+
+export interface BatchTaskItemResult {
+  task_id: string
+  result: 'succeeded' | 'skipped' | 'failed'
+  code?: string
+  message?: string
+  new_task_id?: string
+  file_count?: number
+}
+
+export interface BatchTaskResponse {
+  matched: number
+  succeeded: number
+  skipped: number
+  failed: number
+  items?: BatchTaskItemResult[]
+  next_after_id?: number
+  has_more: boolean
+}
+
 export interface CreateTaskRequest {
   type: string
   storage_id: number

@@ -5,40 +5,57 @@
     'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
   --font-mono: 'SFMono-Regular', 'Cascadia Mono', 'Roboto Mono', Menlo, Consolas, monospace;
 
-  --paper: #f5f6f8;
+  --paper: #f3f5fb;
   --surface: #ffffff;
   --surface-strong: #ffffff;
-  --surface-muted: #f1f2f5;
-  --ink: #121418;
-  --ink-raised: #1c1f24;
-  --ink-line: rgba(237, 240, 244, 0.1);
-  --ink-text: #edf0f4;
-  --ink-muted: #98a2ae;
+  --surface-muted: #f1f4fb;
+  --surface-tint: #eef2ff;
+  --ink: #0c1424;
+  --ink-raised: #111c33;
+  --ink-line: rgba(255, 255, 255, 0.08);
+  --ink-text: #f4f7ff;
+  --ink-muted: #8492ad;
+  --sidebar: #0c1424;
+  --sidebar-2: #111c33;
 
-  --text: #17191f;
-  --text-2: #4f5560;
-  --text-3: #686f7a;
-  --line: #e4e7ec;
-  --line-strong: #d2d7df;
+  --text: #0f172a;
+  --text-2: #475569;
+  --text-3: #7a869c;
+  --line: #e4e9f3;
+  --line-strong: #cfd8e8;
+  --line-hover: #b3bfd4;
+  --placeholder: #8d99b0;
 
-  --accent: #3f5f9e;
-  --accent-strong: #2f4a7f;
-  --accent-soft: #eef1f7;
-  --success: #2c6a4f;
-  --success-soft: #e5f0ea;
-  --warning: #7d5c22;
-  --warning-soft: #f4eddf;
-  --danger: #9e3f4b;
-  --danger-soft: #f5e7e9;
-  --danger-solid: #9e3f4b;
-  --danger-solid-hover: #883540;
-  --info: #355f86;
-  --info-soft: #e8eff5;
+  --accent: #4f6ef7;
+  --accent-2: #3b82f6;
+  --accent-rgb: 79, 110, 247;
+  --accent-strong: #3853d6;
+  --accent-soft: #edf1ff;
+  --success: #0d8a68;
+  --success-soft: #e3f7f0;
+  --warning: #b26a08;
+  --warning-soft: #fff3dc;
+  --danger: #d93f4c;
+  --danger-soft: #fdecef;
+  --danger-solid: #d93f4c;
+  --danger-solid-hover: #bf3040;
+  --info: #2563eb;
+  --info-soft: #e8f0ff;
 
-  --radius-sm: 6px;
+  --primary-gradient: linear-gradient(135deg, #4f6ef7 0%, #3b82f6 100%);
+  --primary-text: #ffffff;
+  --row-hover: #f8faff;
+  --row-selected: #eef2ff;
+  --topbar-bg: rgba(243, 245, 251, 0.9);
+  --overlay: rgba(8, 13, 28, 0.58);
+  --sidebar-backdrop: rgba(8, 13, 28, 0.5);
+
+  --radius-sm: 7px;
   --radius: 10px;
   --radius-lg: 16px;
-  --shadow: 0 18px 48px rgba(17, 19, 23, 0.14);
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04), 0 10px 28px rgba(39, 64, 139, 0.06);
+  --shadow: 0 24px 64px rgba(15, 23, 42, 0.16);
+  --shadow-pop: 0 18px 46px rgba(27, 45, 110, 0.16);
 
   /* Motion scale */
   --duration-stagger: 40ms;
@@ -63,109 +80,52 @@
 
 html[data-theme='dark'] {
   color-scheme: dark;
-  --paper: #0e1014;
-  --surface: #15181e;
-  --surface-strong: #191d24;
-  --surface-muted: #20252d;
-  --ink: #0a0c0f;
-  --ink-raised: #14171b;
-  --ink-line: rgba(235, 240, 247, 0.1);
-  --ink-text: #edf0f4;
-  --ink-muted: #8c96a3;
-  --text: #e7ebf1;
-  --text-2: #b4bcc8;
-  --text-3: #858e9b;
-  --line: #2a2f38;
-  --line-strong: #3b424d;
-  --accent: #88a7e0;
-  --accent-strong: #b3c8ef;
-  --accent-soft: #202a3c;
-  --success: #7fc3a3;
-  --success-soft: #1b2d26;
-  --warning: #d8bd80;
-  --warning-soft: #332b1c;
-  --danger: #e09aa4;
-  --danger-soft: #352126;
-  --danger-solid: #a84f5c;
-  --danger-solid-hover: #bc6370;
-  --info: #8db7d8;
-  --info-soft: #1e2b35;
-  --shadow: 0 18px 48px rgba(0, 0, 0, 0.55);
-}
+  --paper: #090f1d;
+  --surface: #111827;
+  --surface-strong: #162033;
+  --surface-muted: #18233a;
+  --surface-tint: rgba(79, 110, 247, 0.13);
+  --ink: #070c17;
+  --ink-raised: #0d172b;
+  --ink-line: rgba(255, 255, 255, 0.07);
+  --ink-text: #edf2ff;
+  --ink-muted: #7e8ca8;
+  --sidebar: #070c17;
+  --sidebar-2: #0d172b;
+  --text: #edf2ff;
+  --text-2: #b2bfd7;
+  --text-3: #7e8ca8;
+  --line: #202c44;
+  --line-strong: #31405e;
+  --line-hover: #43557a;
+  --placeholder: #73829e;
+  --accent: #7c93ff;
+  --accent-2: #5aa7ff;
+  --accent-rgb: 124, 147, 255;
+  --accent-strong: #b3c1ff;
+  --accent-soft: rgba(79, 110, 247, 0.16);
+  --success: #5bd2aa;
+  --success-soft: rgba(33, 183, 137, 0.14);
+  --warning: #f0b85c;
+  --warning-soft: rgba(240, 184, 92, 0.13);
+  --danger: #ff8a96;
+  --danger-soft: rgba(255, 107, 122, 0.13);
+  --danger-solid: #e5485a;
+  --danger-solid-hover: #f25c6d;
+  --info: #82b6ff;
+  --info-soft: rgba(90, 167, 255, 0.13);
 
-html[data-theme='dark'] .topbar {
-  background: rgba(14, 16, 20, 0.92);
-}
+  --primary-gradient: linear-gradient(135deg, #5b74ff 0%, #3d93ff 100%);
+  --primary-text: #ffffff;
+  --row-hover: rgba(124, 147, 255, 0.05);
+  --row-selected: rgba(79, 110, 247, 0.13);
+  --topbar-bg: rgba(9, 15, 29, 0.88);
+  --overlay: rgba(3, 6, 14, 0.7);
+  --sidebar-backdrop: rgba(3, 6, 14, 0.62);
 
-html[data-theme='dark'] .nav a.is-active {
-  color: var(--text);
-  background: rgba(255, 255, 255, 0.1);
-}
-
-html[data-theme='dark'] .nav a.is-active svg {
-  color: var(--accent);
-}
-
-html[data-theme='dark'] .btn.primary {
-  color: #101318;
-  background: #e7ebf1;
-  border-color: #e7ebf1;
-}
-
-html[data-theme='dark'] .btn.primary:hover:not(:disabled) {
-  background: #ffffff;
-  border-color: #ffffff;
-}
-
-html[data-theme='dark'] .btn.primary.is-loading:disabled {
-  color: #101318;
-  background: #e7ebf1;
-  border-color: #e7ebf1;
-}
-
-html[data-theme='dark'] .btn.ghost:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.06);
-}
-
-html[data-theme='dark'] .btn.danger:hover:not(:disabled) {
-  border-color: rgba(224, 154, 164, 0.4);
-}
-
-html[data-theme='dark'] .field input:hover,
-html[data-theme='dark'] .field textarea:hover,
-html[data-theme='dark'] .select-trigger:hover:not(:disabled) {
-  border-color: #4a5360;
-}
-
-html[data-theme='dark'] .field input::placeholder,
-html[data-theme='dark'] .field textarea::placeholder,
-html[data-theme='dark'] .select-value.placeholder {
-  color: #7f8997;
-}
-
-html[data-theme='dark'] tbody tr:hover {
-  background: rgba(255, 255, 255, 0.035);
-}
-
-html[data-theme='dark'] .settings-nav button:hover {
-  background: rgba(255, 255, 255, 0.05);
-}
-
-html[data-theme='dark'] .select-menu,
-html[data-theme='dark'] .toast {
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
-}
-
-html[data-theme='dark'] .modal-overlay {
-  background: rgba(0, 0, 0, 0.68);
-}
-
-html[data-theme='dark'] .relay-board {
-  border: 1px solid var(--line);
-}
-
-html[data-theme='dark'] .login-card {
-  border-color: var(--line);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.2), 0 12px 30px rgba(0, 0, 0, 0.18);
+  --shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
+  --shadow-pop: 0 18px 46px rgba(0, 0, 0, 0.5);
 }
 
 * {

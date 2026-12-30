@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { formatBytes, formatDateTime, taskDisplayTitle, taskStatusLabel, taskStatusTone, taskTypeLabel } from '../utils'
 import type { TaskItem } from '../types'
@@ -6,15 +7,17 @@ import AppIcon from './AppIcon.vue'
 
 const { t } = useI18n()
 
-withDefaults(
+const props = withDefaults(
   defineProps<{
     tasks: TaskItem[]
     busyId?: string
     emptyText?: string
+    selectedIds?: string[]
   }>(),
   {
     busyId: '',
     emptyText: '',
+    selectedIds: () => [],
   },
 )
 
@@ -23,7 +26,38 @@ const emit = defineEmits<{
   metadata: [taskId: string]
   remove: [taskId: string]
   retry: [taskId: string]
+  'update:selectedIds': [ids: string[]]
 }>()
+
+function isSelected(taskId: string): boolean {
+  return props.selectedIds.includes(taskId)
+}
+
+function toggleSelect(taskId: string) {
+  const next = isSelected(taskId)
+    ? props.selectedIds.filter((id) => id !== taskId)
+    : [...props.selectedIds, taskId]
+  emit('update:selectedIds', next)
+}
+
+const allSelected = computed(
+  () => props.tasks.length > 0 && props.tasks.every((task) => isSelected(task.task_id)),
+)
+const someSelected = computed(
+  () => !allSelected.value && props.tasks.some((task) => isSelected(task.task_id)),
+)
+
+function toggleSelectAll(event: Event) {
+  const checked = (event.target as HTMLInputElement).checked
+  if (checked) {
+    const ids = new Set(props.selectedIds)
+    for (const task of props.tasks) ids.add(task.task_id)
+    emit('update:selectedIds', [...ids])
+    return
+  }
+  const visible = new Set(props.tasks.map((task) => task.task_id))
+  emit('update:selectedIds', props.selectedIds.filter((id) => !visible.has(id)))
+}
 
 function canRetry(task: TaskItem): boolean {
   return task.type === 'tgfiles' && (task.status === 'failed' || task.status === 'partial')
@@ -65,6 +99,16 @@ function progressText(task: TaskItem): string {
     <table>
       <thead>
         <tr>
+          <th class="task-select-col">
+            <input
+              class="task-checkbox"
+              type="checkbox"
+              :checked="allSelected"
+              :indeterminate.prop="someSelected"
+              :aria-label="t('tasks.selection.selectAll')"
+              @change="toggleSelectAll"
+            />
+          </th>
           <th>{{ t('tasks.table.task') }}</th>
           <th>{{ t('tasks.table.status') }}</th>
           <th>{{ t('tasks.table.storagePath') }}</th>
@@ -74,7 +118,16 @@ function progressText(task: TaskItem): string {
         </tr>
       </thead>
       <tbody>
-        <tr v-for="task in tasks" :key="task.task_id">
+        <tr v-for="task in tasks" :key="task.task_id" :class="{ 'is-selected': isSelected(task.task_id) }">
+          <td class="task-select-col">
+            <input
+              class="task-checkbox"
+              type="checkbox"
+              :checked="isSelected(task.task_id)"
+              :aria-label="t('tasks.selection.selectTask', { id: task.task_id })"
+              @change="toggleSelect(task.task_id)"
+            />
+          </td>
           <td>
             <div class="task-cell-title">{{ taskDisplayTitle(task) }}</div>
             <div class="task-cell-meta">
@@ -154,7 +207,7 @@ function progressText(task: TaskItem): string {
           </td>
         </tr>
         <tr v-if="tasks.length === 0">
-          <td colspan="6" class="empty">
+          <td colspan="7" class="empty">
             <span class="empty-icon"><AppIcon name="inbox" :size="17" /></span>
             <strong>{{ emptyText || t('tasks.empty') }}</strong>
           </td>
@@ -164,8 +217,33 @@ function progressText(task: TaskItem): string {
   </div>
 
   <div class="task-mobile-list">
-    <article v-for="task in tasks" :key="task.task_id" class="task-mobile-card">
+    <div v-if="tasks.length" class="task-mobile-selectall">
+      <label>
+        <input
+          class="task-checkbox"
+          type="checkbox"
+          :checked="allSelected"
+          :indeterminate.prop="someSelected"
+          :aria-label="t('tasks.selection.selectAll')"
+          @change="toggleSelectAll"
+        />
+        <span>{{ t('tasks.selection.selectAll') }}</span>
+      </label>
+    </div>
+    <article
+      v-for="task in tasks"
+      :key="task.task_id"
+      class="task-mobile-card"
+      :class="{ 'is-selected': isSelected(task.task_id) }"
+    >
       <div class="task-mobile-head">
+        <input
+          class="task-checkbox task-mobile-checkbox"
+          type="checkbox"
+          :checked="isSelected(task.task_id)"
+          :aria-label="t('tasks.selection.selectTask', { id: task.task_id })"
+          @change="toggleSelect(task.task_id)"
+        />
         <div class="task-mobile-title">{{ taskDisplayTitle(task) }}</div>
         <span class="badge status" :class="taskStatusTone(task.status)">
           {{ taskStatusLabel(task.status) }}

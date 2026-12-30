@@ -590,6 +590,87 @@ curl -X POST "http://127.0.0.1:28080/api/v1/uploads?storage_id=1&path=uploads&fi
 
 ---
 
+### POST /api/v1/tasks/batch/retry — 批量重试失败任务
+
+为一批失败任务创建新的重试任务，复用单任务重试的规则（仅 `tgfiles` 支持）。不会修改原任务记录的状态；每个成功项会在响应中返回新的 `task_id`。
+
+请求体支持两种方式（二选一，`task_ids` 优先）：
+
+```json
+{
+  "task_ids": ["abc123xyz", "def456uvw"],
+  "status": "failed",
+  "type": "tgfiles",
+  "after_id": 0,
+  "limit": 20,
+  "dry_run": false
+}
+```
+
+- `task_ids` — 勾选的任务 ID 列表（最多 200 个，自动去重）；此模式不分页。
+- `status` / `type` — 不传 `task_ids` 时按状态和类型筛选任务；`status` 必填，`type` 可选。
+- `after_id` / `limit` — 筛选模式的游标分页，按任务记录 ID 升序处理；`limit` 默认 20，最大 100。
+- `dry_run` — 为 `true` 时只统计可处理数量，不创建重试任务。
+
+**响应 `200 OK`：**
+
+```json
+{
+  "matched": 2,
+  "succeeded": 1,
+  "skipped": 1,
+  "failed": 0,
+  "items": [
+    {
+      "task_id": "abc123xyz",
+      "result": "succeeded",
+      "new_task_id": "d4f7u1crvimcs4n4j8e1",
+      "file_count": 2
+    },
+    {
+      "task_id": "def456uvw",
+      "result": "skipped",
+      "code": "retry_unsupported",
+      "message": "retry is only supported for telegram file tasks"
+    }
+  ],
+  "next_after_id": 42,
+  "has_more": false
+}
+```
+
+`items[].result` 为 `succeeded`、`skipped` 或 `failed`；跳过原因包括 `task_active`、`nothing_to_retry`、`retry_unsupported`，失败原因包括 `task_not_found`、`storage_missing`、`source_unavailable`、`client_unavailable`、`retry_failed`。筛选模式需要按 `next_after_id` 与 `has_more` 继续请求下一批；`dry_run=true` 时 `matched` 为全部匹配数量，`items` 为空。
+
+---
+
+### POST /api/v1/tasks/batch/delete — 批量删除任务
+
+删除一批已结束的任务记录，并清理关联的临时产物。运行中或排队中的任务会被跳过；取消中且仍在内存中运行的任务也会跳过。此操作不可恢复。
+
+请求体格式与批量重试相同。`task_ids` 模式可包含任意状态（非终态跳过）；按筛选删除时 `status` 必须是终态（`completed`、`partial`、`failed`、`cancelled`），否则返回 `400 invalid_request`。
+
+**响应 `200 OK`：**
+
+```json
+{
+  "matched": 2,
+  "succeeded": 1,
+  "skipped": 1,
+  "failed": 0,
+  "items": [
+    { "task_id": "abc123xyz", "result": "succeeded" },
+    { "task_id": "def456uvw", "result": "skipped", "code": "task_active", "message": "cancel the task before deleting it" }
+  ],
+  "next_after_id": 42,
+  "has_more": false
+}
+```
+
+**错误响应：**
+- `400 invalid_request` — 请求体无效、`task_ids` 超过 200 个、缺少 `status` 或按非终态状态批量删除
+
+---
+
 ## 任务状态
 
 | 状态值 | 含义 |

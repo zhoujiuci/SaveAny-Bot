@@ -72,6 +72,45 @@ func ListTaskRecords(ctx context.Context, filter TaskFilter) ([]TaskRecord, int6
 	return records, total, err
 }
 
+// ListTaskRecordsByStatuses returns task records in ascending ID order so
+// batch operations can advance a cursor without re-processing earlier rows.
+func ListTaskRecordsByStatuses(ctx context.Context, statuses []string, taskType string, afterID uint, limit int) ([]TaskRecord, error) {
+	if len(statuses) == 0 {
+		return []TaskRecord{}, nil
+	}
+	query := db.WithContext(ctx).Model(&TaskRecord{}).Where("status IN ?", statuses)
+	if taskType != "" {
+		query = query.Where("type = ?", taskType)
+	}
+	if afterID > 0 {
+		query = query.Where("id > ?", afterID)
+	}
+	if limit <= 0 {
+		limit = 50
+	}
+	var records []TaskRecord
+	err := query.Order("id ASC").Limit(limit).Find(&records).Error
+	return records, err
+}
+
+// CountTaskRecordsByStatuses counts records matching a batch operation filter,
+// optionally including only rows after a cursor.
+func CountTaskRecordsByStatuses(ctx context.Context, statuses []string, taskType string, afterID uint) (int64, error) {
+	if len(statuses) == 0 {
+		return 0, nil
+	}
+	query := db.WithContext(ctx).Model(&TaskRecord{}).Where("status IN ?", statuses)
+	if taskType != "" {
+		query = query.Where("type = ?", taskType)
+	}
+	if afterID > 0 {
+		query = query.Where("id > ?", afterID)
+	}
+	var count int64
+	err := query.Count(&count).Error
+	return count, err
+}
+
 // ListQueuedTaskRecords returns every task that is queued for execution,
 // including tasks requeued after an interrupted run, oldest first.
 func ListQueuedTaskRecords(ctx context.Context) ([]TaskRecord, error) {

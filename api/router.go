@@ -85,6 +85,8 @@ func NewHandler(deps Deps) http.Handler {
 
 	mux.HandleFunc("GET /api/v1/tasks", s.listTasks)
 	mux.HandleFunc("POST /api/v1/tasks", s.createTask)
+	mux.HandleFunc("POST /api/v1/tasks/batch/retry", s.batchRetryTasks)
+	mux.HandleFunc("POST /api/v1/tasks/batch/delete", s.batchDeleteTasks)
 	mux.HandleFunc("GET /api/v1/tasks/{id}", s.getTask)
 	mux.HandleFunc("GET /api/v1/tasks/{id}/metadata", s.getTaskMetadata)
 	mux.HandleFunc("POST /api/v1/tasks/{id}/cancel", s.cancelTask)

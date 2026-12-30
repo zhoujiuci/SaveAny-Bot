@@ -63,7 +63,7 @@
     position: fixed;
     inset: 0;
     z-index: 35;
-    background: rgba(9, 11, 14, 0.45);
+    background: var(--sidebar-backdrop);
   }
 
   .backdrop-enter-active,
@@ -116,12 +116,12 @@
 
   .page-actions .btn {
     width: auto;
-    flex: 0 0 160px;
+    flex: 0 1 auto;
   }
 
   .page-actions .btn:not(:only-child) {
     flex: 1 1 0;
-    max-width: 190px;
+    max-width: none;
   }
 }
 

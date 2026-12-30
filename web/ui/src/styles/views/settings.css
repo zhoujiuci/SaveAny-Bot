@@ -39,14 +39,14 @@
 
 .settings-nav button:hover {
   color: var(--text);
-  background: rgba(17, 19, 23, 0.045);
+  background: var(--surface-muted);
 }
 
 .settings-nav button.active {
-  color: var(--text);
-  background: var(--surface);
-  border-color: var(--line);
-  font-weight: 500;
+  color: var(--accent-strong);
+  background: var(--accent-soft);
+  border-color: transparent;
+  font-weight: 600;
 }
 
 .settings-sections {

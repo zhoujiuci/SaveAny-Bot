@@ -1,5 +1,7 @@
 import { translate } from './i18n'
 import type {
+  BatchTaskRequest,
+  BatchTaskResponse,
   BotWorker,
   BotWorkerInput,
   BotWorkerTestResult,
@@ -386,6 +388,12 @@ export const tasksApi = {
   },
   remove(taskId: string) {
     return request<void>(`/tasks/${encodeURIComponent(taskId)}`, { method: 'DELETE' })
+  },
+  batchRetry(input: BatchTaskRequest) {
+    return request<BatchTaskResponse>('/tasks/batch/retry', { method: 'POST', body: input })
+  },
+  batchDelete(input: BatchTaskRequest) {
+    return request<BatchTaskResponse>('/tasks/batch/delete', { method: 'POST', body: input })
   },
   async types(): Promise<TaskTypeInfo[]> {
     const data = await request<{ types: TaskTypeInfo[] }>('/task-types')

@@ -6,9 +6,12 @@
   gap: 28px;
   align-items: center;
   padding: 28px;
-  background: linear-gradient(135deg, var(--accent-soft) 0%, var(--surface) 62%);
+  background:
+    radial-gradient(520px 220px at 100% 0%, rgba(var(--accent-rgb), 0.12), transparent 72%),
+    linear-gradient(135deg, var(--accent-soft) 0%, var(--surface) 62%);
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
 }
 
 .guide-hero-copy {
@@ -26,7 +29,7 @@
 .guide-hero h2 {
   color: var(--text);
   font-size: 26px;
-  font-weight: 500;
+  font-weight: 650;
   letter-spacing: -0.03em;
   line-height: 1.2;
 }

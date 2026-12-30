@@ -590,6 +590,87 @@ Deletes a terminal task and its recorded items. Use `POST /api/v1/tasks/{task_id
 
 ---
 
+### POST /api/v1/tasks/batch/retry — Batch Retry Failed Tasks
+
+Creates new retry tasks for a batch of failed tasks using the same rules as single-task retry (only `tgfiles` is supported). Original task records keep their status; each successful item returns the new `task_id` in the response.
+
+The request body accepts either mode (`task_ids` takes precedence):
+
+```json
+{
+  "task_ids": ["abc123xyz", "def456uvw"],
+  "status": "failed",
+  "type": "tgfiles",
+  "after_id": 0,
+  "limit": 20,
+  "dry_run": false
+}
+```
+
+- `task_ids` — selected task IDs (max 200, duplicates removed); this mode is not paginated.
+- `status` / `type` — when `task_ids` is omitted, filter tasks by status and optional type; `status` is required.
+- `after_id` / `limit` — cursor pagination for filter mode, processed by task record ID ascending; `limit` defaults to 20 and is capped at 100.
+- `dry_run` — when `true`, only counts matching tasks without creating retry tasks.
+
+**Response `200 OK`:**
+
+```json
+{
+  "matched": 2,
+  "succeeded": 1,
+  "skipped": 1,
+  "failed": 0,
+  "items": [
+    {
+      "task_id": "abc123xyz",
+      "result": "succeeded",
+      "new_task_id": "d4f7u1crvimcs4n4j8e1",
+      "file_count": 2
+    },
+    {
+      "task_id": "def456uvw",
+      "result": "skipped",
+      "code": "retry_unsupported",
+      "message": "retry is only supported for telegram file tasks"
+    }
+  ],
+  "next_after_id": 42,
+  "has_more": false
+}
+```
+
+`items[].result` is `succeeded`, `skipped`, or `failed`. Skip codes include `task_active`, `nothing_to_retry`, and `retry_unsupported`; failure codes include `task_not_found`, `storage_missing`, `source_unavailable`, `client_unavailable`, and `retry_failed`. In filter mode, continue with `next_after_id` while `has_more` is `true`. With `dry_run=true`, `matched` is the total count and `items` is empty.
+
+---
+
+### POST /api/v1/tasks/batch/delete — Batch Delete Tasks
+
+Deletes a batch of terminal task records and cleans up associated temporary artifacts. Queued or running tasks are skipped, as are cancelled tasks whose cancellation is still finishing in memory. This operation cannot be undone.
+
+The request body has the same shape as batch retry. `task_ids` may include tasks in any status (non-terminal tasks are skipped). When deleting by filter, `status` must be terminal (`completed`, `partial`, `failed`, or `cancelled`); otherwise the API returns `400 invalid_request`.
+
+**Response `200 OK`:**
+
+```json
+{
+  "matched": 2,
+  "succeeded": 1,
+  "skipped": 1,
+  "failed": 0,
+  "items": [
+    { "task_id": "abc123xyz", "result": "succeeded" },
+    { "task_id": "def456uvw", "result": "skipped", "code": "task_active", "message": "cancel the task before deleting it" }
+  ],
+  "next_after_id": 42,
+  "has_more": false
+}
+```
+
+**Error responses:**
+- `400 invalid_request` — invalid body, more than 200 `task_ids`, missing `status`, or deleting by a non-terminal status
+
+---
+
 ## Task Statuses
 
 | Status | Meaning |

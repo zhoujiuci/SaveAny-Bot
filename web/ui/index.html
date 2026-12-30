@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" content="#f5f6f8" />
+    <meta name="theme-color" content="#f3f5fb" />
     <script>
       ;(() => {
         const key = 'saveany-theme'
@@ -17,7 +17,7 @@
           document.documentElement.dataset.theme = theme
           document.documentElement.style.colorScheme = theme
           const meta = document.querySelector('meta[name="theme-color"]')
-          if (meta) meta.setAttribute('content', dark ? '#0e1014' : '#f5f6f8')
+          if (meta) meta.setAttribute('content', dark ? '#090f1d' : '#f3f5fb')
         } catch {
           // Use the light defaults if storage access is unavailable.
         }
