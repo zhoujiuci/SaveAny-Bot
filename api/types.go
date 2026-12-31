@@ -133,6 +133,8 @@ type TaskInfoResponse struct {
 	StartedAt         *time.Time         `json:"started_at,omitempty"`
 	FinishedAt        *time.Time         `json:"finished_at,omitempty"`
 	UpdatedAt         time.Time          `json:"updated_at"`
+	RetryOfTaskID     string             `json:"retry_of_task_id,omitempty"`
+	DeletedAt         *time.Time         `json:"deleted_at,omitempty"`
 	Items             []TaskItemResponse `json:"items,omitempty"`
 	FailedItems       []TaskItemResponse `json:"failed_items,omitempty"`
 	FailedCount       int                `json:"failed_count,omitempty"`
@@ -171,11 +173,7 @@ type TasksListResponse struct {
 }
 
 type BatchTaskRequest struct {
-	TaskIDs []string `json:"task_ids,omitempty"`
-	Status  string   `json:"status,omitempty"`
-	Type    string   `json:"type,omitempty"`
-	AfterID uint     `json:"after_id,omitempty"`
-	Limit   int      `json:"limit,omitempty"`
+	TaskIDs []string `json:"task_ids"`
 	DryRun  bool     `json:"dry_run,omitempty"`
 }
 
@@ -189,13 +187,11 @@ type BatchTaskItemResult struct {
 }
 
 type BatchTaskResponse struct {
-	Matched     int                   `json:"matched"`
-	Succeeded   int                   `json:"succeeded"`
-	Skipped     int                   `json:"skipped"`
-	Failed      int                   `json:"failed"`
-	Items       []BatchTaskItemResult `json:"items"`
-	NextAfterID uint                  `json:"next_after_id,omitempty"`
-	HasMore     bool                  `json:"has_more"`
+	Matched   int                   `json:"matched"`
+	Succeeded int                   `json:"succeeded"`
+	Skipped   int                   `json:"skipped"`
+	Failed    int                   `json:"failed"`
+	Items     []BatchTaskItemResult `json:"items"`
 }
 
 type UserStorageFilter struct {

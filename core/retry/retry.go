@@ -24,6 +24,7 @@ import (
 
 var (
 	ErrTaskActive        = errors.New("task is still active")
+	ErrAlreadyRetrying   = errors.New("task already has an active retry task")
 	ErrNothingToRetry    = errors.New("task has no failed files to retry")
 	ErrUnsupportedType   = errors.New("retry is only supported for telegram file tasks")
 	ErrStorageMissing    = errors.New("target storage is no longer available")
@@ -48,6 +49,13 @@ func FailedTask(ctx context.Context, extCtxs []*ext.Context, taskID string) (str
 	}
 	if record.Type != tasktype.TaskTypeTgfiles.String() {
 		return "", 0, ErrUnsupportedType
+	}
+	activeRetry, err := database.HasActiveRetryTask(ctx, taskID)
+	if err != nil {
+		return "", 0, fmt.Errorf("check active retry task: %w", err)
+	}
+	if activeRetry {
+		return "", 0, ErrAlreadyRetrying
 	}
 	items, err := database.ListTaskItems(ctx, taskID)
 	if err != nil {
@@ -117,7 +125,7 @@ func FailedTask(ctx context.Context, extCtxs []*ext.Context, taskID string) (str
 	} else {
 		task = batchtfile.NewBatchTGFileTask(newID, taskCtx, elems, nil, true)
 	}
-	if err := core.AddTaskWithSource(taskCtx, task, core.TaskSourceRetry); err != nil {
+	if err := core.AddRetryTaskWithSource(taskCtx, task, core.TaskSourceRetry, record.TaskID); err != nil {
 		return "", 0, fmt.Errorf("failed to enqueue retry task: %w", err)
 	}
 	return newID, len(elems), nil
@@ -144,27 +152,19 @@ func itemStorage(ctx context.Context, item database.TaskItemRecord, record *data
 	return stor, nil
 }
 
-// retryableItems prefers failed files; if a task failed before per-item
-// outcomes were recorded, unfinished items are retried instead.
+// retryableItems selects every unfinished item of a failed task. A failed
+// batch can contain both failed and cancelled items; both must be retried.
 func retryableItems(items []database.TaskItemRecord) []database.TaskItemRecord {
-	failed := make([]database.TaskItemRecord, 0, len(items))
-	for _, item := range items {
-		if item.Status == string(core.ItemStatusFailed) {
-			failed = append(failed, item)
-		}
-	}
-	if len(failed) > 0 {
-		return failed
-	}
+	pending := make([]database.TaskItemRecord, 0, len(items))
 	for _, item := range items {
 		switch item.Status {
 		case string(core.ItemStatusCompleted), string(core.ItemStatusSkipped):
 			continue
 		default:
-			failed = append(failed, item)
+			pending = append(pending, item)
 		}
 	}
-	return failed
+	return pending
 }
 
 func isTerminalStatus(status string) bool {

@@ -143,6 +143,106 @@ func DeleteTaskRecord(ctx context.Context, taskID string) error {
 	})
 }
 
+// MoveTaskRecordToTrash soft-deletes a task while keeping its items and
+// metadata so it can be restored later.
+func MoveTaskRecordToTrash(ctx context.Context, taskID string) error {
+	result := db.WithContext(ctx).Where("task_id = ?", taskID).Delete(&TaskRecord{})
+	if result.Error != nil {
+		return result.Error
+	}
+	if result.RowsAffected == 0 {
+		return gorm.ErrRecordNotFound
+	}
+	return nil
+}
+
+// GetTrashTaskRecord returns a soft-deleted task record.
+func GetTrashTaskRecord(ctx context.Context, taskID string) (*TaskRecord, error) {
+	var record TaskRecord
+	if err := db.WithContext(ctx).Unscoped().
+		Where("task_id = ? AND deleted_at IS NOT NULL", taskID).
+		First(&record).Error; err != nil {
+		return nil, err
+	}
+	return &record, nil
+}
+
+// RestoreTaskRecord moves a soft-deleted task back to the active list.
+func RestoreTaskRecord(ctx context.Context, taskID string) error {
+	result := db.WithContext(ctx).Unscoped().Model(&TaskRecord{}).
+		Where("task_id = ? AND deleted_at IS NOT NULL", taskID).
+		Update("deleted_at", nil)
+	if result.Error != nil {
+		return result.Error
+	}
+	if result.RowsAffected == 0 {
+		return gorm.ErrRecordNotFound
+	}
+	return nil
+}
+
+// ListTrashTaskRecords returns soft-deleted task records, newest deletion first.
+func ListTrashTaskRecords(ctx context.Context, limit, offset int) ([]TaskRecord, int64, error) {
+	query := db.WithContext(ctx).Unscoped().Model(&TaskRecord{}).Where("deleted_at IS NOT NULL")
+	var total int64
+	if err := query.Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+	if limit <= 0 || limit > 200 {
+		limit = 100
+	}
+	var records []TaskRecord
+	err := query.Order("deleted_at DESC, id DESC").Limit(limit).Offset(offset).Find(&records).Error
+	return records, total, err
+}
+
+// ListAllTrashTaskRecords returns every soft-deleted task record for cleanup.
+func ListAllTrashTaskRecords(ctx context.Context) ([]TaskRecord, error) {
+	var records []TaskRecord
+	err := db.WithContext(ctx).Unscoped().
+		Where("deleted_at IS NOT NULL").
+		Order("id ASC").
+		Find(&records).Error
+	return records, err
+}
+
+// ClearTrashTaskRecords permanently removes every task in the recycle bin.
+func ClearTrashTaskRecords(ctx context.Context) (int64, error) {
+	var deleted int64
+	err := db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Unscoped().
+			Where("task_id IN (?)", tx.Unscoped().Model(&TaskRecord{}).Select("task_id").Where("deleted_at IS NOT NULL")).
+			Delete(&TaskItemMetadata{}).Error; err != nil {
+			return err
+		}
+		if err := tx.Unscoped().
+			Where("task_id IN (?)", tx.Unscoped().Model(&TaskRecord{}).Select("task_id").Where("deleted_at IS NOT NULL")).
+			Delete(&TaskItemRecord{}).Error; err != nil {
+			return err
+		}
+		result := tx.Unscoped().Where("deleted_at IS NOT NULL").Delete(&TaskRecord{})
+		if result.Error != nil {
+			return result.Error
+		}
+		deleted = result.RowsAffected
+		return nil
+	})
+	return deleted, err
+}
+
+// HasActiveRetryTask reports whether originalTaskID already has a queued or
+// running retry child task.
+func HasActiveRetryTask(ctx context.Context, originalTaskID string) (bool, error) {
+	var count int64
+	err := db.WithContext(ctx).Model(&TaskRecord{}).
+		Where("retry_of_task_id = ? AND status IN ?", originalTaskID, []string{
+			taskstatus.Queued.String(),
+			taskstatus.Running.String(),
+		}).
+		Count(&count).Error
+	return count > 0, err
+}
+
 func replaceTaskItems(tx *gorm.DB, taskID string, items []TaskItemRecord) error {
 	if err := tx.Unscoped().Where("task_id = ?", taskID).Delete(&TaskItemRecord{}).Error; err != nil {
 		return err

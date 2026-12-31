@@ -47,6 +47,8 @@ export interface TaskItem {
   started_at?: string
   finished_at?: string
   updated_at?: string
+  retry_of_task_id?: string
+  deleted_at?: string
   progress?: TaskProgress
   items?: TaskFileItem[]
   failed_items?: TaskFileItem[]
@@ -60,11 +62,7 @@ export interface TaskListResponse {
 }
 
 export interface BatchTaskRequest {
-  task_ids?: string[]
-  status?: string
-  type?: string
-  after_id?: number
-  limit?: number
+  task_ids: string[]
   dry_run?: boolean
 }
 
@@ -83,8 +81,6 @@ export interface BatchTaskResponse {
   skipped: number
   failed: number
   items?: BatchTaskItemResult[]
-  next_after_id?: number
-  has_more: boolean
 }
 
 export interface CreateTaskRequest {

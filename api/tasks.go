@@ -15,6 +15,7 @@ import (
 	"github.com/krau/SaveAny-Bot/database"
 	"github.com/krau/SaveAny-Bot/pkg/enums/tasktype"
 	"github.com/krau/mygotg/ext"
+	"gorm.io/gorm"
 )
 
 type mediaMetadataExtractor func(ctx context.Context, url string) (*MediaMetadataResponse, error)
@@ -208,6 +209,8 @@ func (s *server) retryTask(w http.ResponseWriter, r *http.Request) {
 		WriteJSON(w, http.StatusAccepted, map[string]any{"task_id": newID, "status": TaskStatusQueued, "file_count": count})
 	case errors.Is(err, retry.ErrTaskActive):
 		WriteError(w, http.StatusConflict, "task_active", err.Error())
+	case errors.Is(err, retry.ErrAlreadyRetrying):
+		WriteError(w, http.StatusConflict, "already_retrying", err.Error())
 	case errors.Is(err, retry.ErrNothingToRetry):
 		WriteError(w, http.StatusConflict, "nothing_to_retry", err.Error())
 	case errors.Is(err, retry.ErrUnsupportedType):
@@ -259,12 +262,100 @@ func (s *server) deleteTask(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, http.StatusConflict, "task_active", "wait for task cancellation to finish before deleting it")
 		return
 	}
+	if err := database.MoveTaskRecordToTrash(r.Context(), taskID); err != nil {
+		WriteError(w, http.StatusInternalServerError, "internal_error", err.Error())
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *server) listTrashTasks(w http.ResponseWriter, r *http.Request) {
+	query := r.URL.Query()
+	limit := 0
+	if raw := query.Get("limit"); raw != "" {
+		parsed, err := strconv.Atoi(raw)
+		if err != nil {
+			WriteError(w, http.StatusBadRequest, "invalid_request", "invalid limit")
+			return
+		}
+		limit = parsed
+	}
+	offset := 0
+	if raw := query.Get("offset"); raw != "" {
+		parsed, err := strconv.Atoi(raw)
+		if err != nil {
+			WriteError(w, http.StatusBadRequest, "invalid_request", "invalid offset")
+			return
+		}
+		offset = parsed
+	}
+	records, total, err := database.ListTrashTaskRecords(r.Context(), limit, offset)
+	if err != nil {
+		WriteError(w, http.StatusInternalServerError, "internal_error", err.Error())
+		return
+	}
+	tasks := make([]TaskInfoResponse, 0, len(records))
+	for i := range records {
+		tasks = append(tasks, taskResponse(&records[i]))
+	}
+	WriteJSON(w, http.StatusOK, TasksListResponse{Tasks: tasks, Total: total})
+}
+
+func (s *server) restoreTask(w http.ResponseWriter, r *http.Request) {
+	taskID := r.PathValue("id")
+	if _, err := database.GetTrashTaskRecord(r.Context(), taskID); err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			WriteError(w, http.StatusNotFound, "task_not_found", "task not found in trash")
+			return
+		}
+		WriteError(w, http.StatusInternalServerError, "internal_error", err.Error())
+		return
+	}
+	if err := database.RestoreTaskRecord(r.Context(), taskID); err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			WriteError(w, http.StatusNotFound, "task_not_found", "task not found in trash")
+			return
+		}
+		WriteError(w, http.StatusInternalServerError, "internal_error", err.Error())
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *server) permanentlyDeleteTask(w http.ResponseWriter, r *http.Request) {
+	taskID := r.PathValue("id")
+	record, err := database.GetTrashTaskRecord(r.Context(), taskID)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			WriteError(w, http.StatusNotFound, "task_not_found", "task not found in trash")
+			return
+		}
+		WriteError(w, http.StatusInternalServerError, "internal_error", err.Error())
+		return
+	}
 	if err := database.DeleteTaskRecord(r.Context(), taskID); err != nil {
 		WriteError(w, http.StatusInternalServerError, "internal_error", err.Error())
 		return
 	}
 	deleteTaskArtifacts(r.Context(), record)
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *server) clearTrashTasks(w http.ResponseWriter, r *http.Request) {
+	records, err := database.ListAllTrashTaskRecords(r.Context())
+	if err != nil {
+		WriteError(w, http.StatusInternalServerError, "internal_error", err.Error())
+		return
+	}
+	deleted, err := database.ClearTrashTaskRecords(r.Context())
+	if err != nil {
+		WriteError(w, http.StatusInternalServerError, "internal_error", err.Error())
+		return
+	}
+	for i := range records {
+		deleteTaskArtifacts(r.Context(), &records[i])
+	}
+	WriteJSON(w, http.StatusOK, map[string]any{"deleted": deleted})
 }
 
 func deleteTaskArtifacts(ctx context.Context, record *database.TaskRecord) {
@@ -312,19 +403,24 @@ func isTerminal(status string) bool {
 
 func taskResponse(record *database.TaskRecord) TaskInfoResponse {
 	resp := TaskInfoResponse{
-		TaskID:      record.TaskID,
-		Type:        tasktype.TaskType(record.Type),
-		Status:      TaskStatus(record.Status),
-		Title:       record.Title,
-		StorageID:   record.StorageID,
-		StorageName: record.StorageName,
-		Path:        record.Path,
-		Source:      record.Source,
-		Error:       record.Error,
-		CreatedAt:   record.CreatedAt,
-		StartedAt:   record.StartedAt,
-		FinishedAt:  record.FinishedAt,
-		UpdatedAt:   record.UpdatedAt,
+		TaskID:        record.TaskID,
+		Type:          tasktype.TaskType(record.Type),
+		Status:        TaskStatus(record.Status),
+		Title:         record.Title,
+		StorageID:     record.StorageID,
+		StorageName:   record.StorageName,
+		Path:          record.Path,
+		Source:        record.Source,
+		Error:         record.Error,
+		CreatedAt:     record.CreatedAt,
+		StartedAt:     record.StartedAt,
+		FinishedAt:    record.FinishedAt,
+		UpdatedAt:     record.UpdatedAt,
+		RetryOfTaskID: record.RetryOfTaskID,
+	}
+	if record.DeletedAt.Valid {
+		deletedAt := record.DeletedAt.Time
+		resp.DeletedAt = &deletedAt
 	}
 	if info, ok := GetTask(record.TaskID); ok {
 		total, downloaded, totalFiles, downloadedFiles, updatedAt := info.snapshot()

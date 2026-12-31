@@ -86,10 +86,12 @@ type TaskRecord struct {
 	StorageName   string
 	StorageID     uint
 	Path          string
-	Source        string `gorm:"size:16;not null"`
-	Error         string `gorm:"type:text"`
-	Params        string `gorm:"type:text"`
-	ParamsVersion int    `gorm:"not null;default:1"`
+	Source        string         `gorm:"size:16;not null"`
+	Error         string         `gorm:"type:text"`
+	Params        string         `gorm:"type:text"`
+	ParamsVersion int            `gorm:"not null;default:1"`
+	RetryOfTaskID string         `gorm:"size:64;index"`
+	DeletedAt     gorm.DeletedAt `gorm:"index"`
 	CreatedAt     time.Time
 	StartedAt     *time.Time
 	FinishedAt    *time.Time

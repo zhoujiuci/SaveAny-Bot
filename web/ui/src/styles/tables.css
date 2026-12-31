@@ -87,6 +87,148 @@ tbody tr:hover {
   flex: 1;
 }
 
+.filter-panel {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+
+.filter-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 10px 14px;
+}
+
+.filter-row + .filter-row {
+  border-top: 1px solid var(--line);
+}
+
+.filter-label {
+  flex: none;
+  width: 32px;
+  color: var(--text-3);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.filter-options {
+  display: flex;
+  flex: 1 1 520px;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 11px;
+  color: var(--text-2);
+  background: var(--surface-muted);
+  border: 1px solid transparent;
+  border-radius: 9px;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 550;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 140ms var(--ease),
+    color 140ms var(--ease),
+    border-color 140ms var(--ease);
+}
+
+.filter-chip:hover {
+  color: var(--text);
+  background: color-mix(in srgb, var(--accent-soft) 55%, var(--surface-muted));
+}
+
+.filter-chip.active {
+  color: var(--accent-strong);
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 38%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 8%, transparent);
+  font-weight: 650;
+}
+
+.status-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.status-chip[data-status='queued'] .status-dot {
+  color: var(--accent);
+}
+
+.status-chip[data-status='running'] .status-dot {
+  color: var(--info);
+}
+
+.status-chip[data-status='completed'] .status-dot {
+  color: var(--success);
+}
+
+.status-chip[data-status='partial'] .status-dot {
+  color: var(--warning);
+}
+
+.status-chip[data-status='failed'] .status-dot {
+  color: var(--danger);
+}
+
+.status-chip[data-status='cancelled'] .status-dot {
+  color: var(--text-3);
+}
+
+.filter-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.count-pill {
+  padding: 5px 9px;
+  color: var(--text-3);
+  background: var(--surface-muted);
+  border-radius: 8px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.trash-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.trash-count {
+  display: inline-flex;
+  min-width: 18px;
+  height: 18px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 5px;
+  color: var(--text-2);
+  background: var(--surface-muted);
+  border-radius: 999px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
 .task-batch-global {
   display: flex;
   flex-wrap: wrap;

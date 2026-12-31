@@ -395,6 +395,18 @@ export const tasksApi = {
   batchDelete(input: BatchTaskRequest) {
     return request<BatchTaskResponse>('/tasks/batch/delete', { method: 'POST', body: input })
   },
+  trash(params: { limit?: number; offset?: number } = {}) {
+    return request<TaskListResponse>(`/tasks/trash${query(params)}`)
+  },
+  restore(taskId: string) {
+    return request<void>(`/tasks/${encodeURIComponent(taskId)}/restore`, { method: 'POST', body: {} })
+  },
+  deletePermanent(taskId: string) {
+    return request<void>(`/tasks/${encodeURIComponent(taskId)}/trash`, { method: 'DELETE' })
+  },
+  clearTrash() {
+    return request<{ deleted: number }>('/tasks/trash', { method: 'DELETE' })
+  },
   async types(): Promise<TaskTypeInfo[]> {
     const data = await request<{ types: TaskTypeInfo[] }>('/task-types')
     return data.types ?? []

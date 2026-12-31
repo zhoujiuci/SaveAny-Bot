@@ -166,6 +166,16 @@ func taskSinkFor(task Executable, source string) taskevent.Sink {
 // AddTaskWithSource records the task before enqueueing it so every execution
 // has a matching database row.
 func AddTaskWithSource(ctx context.Context, task Executable, source string) error {
+	return addTaskWithSource(ctx, task, source, "")
+}
+
+// AddRetryTaskWithSource records a retry task together with the task it was
+// created from, so repeat retries can be de-duplicated.
+func AddRetryTaskWithSource(ctx context.Context, task Executable, source, retryOfTaskID string) error {
+	return addTaskWithSource(ctx, task, source, retryOfTaskID)
+}
+
+func addTaskWithSource(ctx context.Context, task Executable, source, retryOfTaskID string) error {
 	logger := log.FromContext(ctx)
 	sink := taskSinkFor(task, source)
 	if sink != nil {
@@ -178,6 +188,7 @@ func AddTaskWithSource(ctx context.Context, task Executable, source string) erro
 		Status:        taskstatus.Queued.String(),
 		Source:        source,
 		ParamsVersion: taskspec.Version,
+		RetryOfTaskID: retryOfTaskID,
 	}
 	if destination, ok := task.(DestinationInfo); ok {
 		record.StorageName = destination.StorageName()

@@ -4,18 +4,17 @@ import { useI18n } from 'vue-i18n'
 import { ApiError, errorMessage, storagesApi, tasksApi, uploadsApi } from '../api'
 import { useRoute, useRouter } from 'vue-router'
 import AppIcon from '../components/AppIcon.vue'
-import AppSelect from '../components/AppSelect.vue'
 import LoadingButton from '../components/LoadingButton.vue'
 import PageHeader from '../components/PageHeader.vue'
 import PageLoading from '../components/PageLoading.vue'
 import TaskForm from '../components/TaskForm.vue'
 import TaskMetadataModal from '../components/TaskMetadataModal.vue'
 import TaskTable from '../components/TaskTable.vue'
+import TrashModal from '../components/TrashModal.vue'
 import { useModalHeightTransition } from '../composables/useModalHeightTransition'
 import { useConfirmStore } from '../stores/confirm'
 import { useToastStore } from '../stores/toasts'
 import type {
-  BatchTaskRequest,
   BatchTaskResponse,
   CreateTaskRequest,
   StorageRecord,
@@ -50,6 +49,13 @@ const metadataTaskId = ref('')
 const metadataData = ref<TaskMetadataResponse | null>(null)
 const metadataLoading = ref(false)
 let metadataRequest = 0
+const trashOpen = ref(false)
+const trashTasks = ref<TaskItem[]>([])
+const trashTotal = ref(0)
+const trashCount = ref(0)
+const trashLoading = ref(false)
+const trashBusyKey = ref('')
+const trashClearing = ref(false)
 const taskModal = ref<HTMLElement | null>(null)
 const { startResize: startTaskModalResize, endResize: endTaskModalResize } =
   useModalHeightTransition(taskModal)
@@ -76,6 +82,18 @@ const typeOptions = computed(() => [
   { value: 'upload', label: t('tasks.types.upload') },
 ])
 
+function chooseStatus(value: string) {
+  if (statusFilter.value === value) return
+  statusFilter.value = value
+  void load()
+}
+
+function chooseType(value: string) {
+  if (typeFilter.value === value) return
+  typeFilter.value = value
+  void load()
+}
+
 async function load() {
   try {
     const data = await tasksApi.list({ status: statusFilter.value, type: typeFilter.value, limit: 100 })
@@ -87,6 +105,16 @@ async function load() {
     toast.push(errorMessage(err), 'error', 6000)
   } finally {
     loaded.value = true
+  }
+  void refreshTrashCount()
+}
+
+async function refreshTrashCount() {
+  try {
+    const data = await tasksApi.trash({ limit: 1 })
+    trashCount.value = data.total ?? 0
+  } catch {
+    // Keep the task list usable even if the trash count request fails.
   }
 }
 
@@ -301,6 +329,7 @@ async function remove(taskId: string) {
   busyId.value = taskId
   try {
     await tasksApi.remove(taskId)
+    toast.push(t('tasks.toast.movedToTrash'), 'success')
     await load()
   } catch (err) {
     toast.push(errorMessage(err), 'error', 6000)
@@ -309,44 +338,126 @@ async function remove(taskId: string) {
   }
 }
 
-const BATCH_PAGE_LIMIT = 20
-const BATCH_MAX_PAGES = 500
-
-async function executeBatch(
-  call: (input: BatchTaskRequest) => Promise<BatchTaskResponse>,
-  base: BatchTaskRequest,
-): Promise<{ succeeded: number; skipped: number; failed: number }> {
-  const totals = { succeeded: 0, skipped: 0, failed: 0 }
-  const add = (res: BatchTaskResponse) => {
-    totals.succeeded += res.succeeded ?? 0
-    totals.skipped += res.skipped ?? 0
-    totals.failed += res.failed ?? 0
-  }
-  if (base.task_ids && base.task_ids.length > 0) {
-    add(await call({ ...base, dry_run: false, after_id: undefined, limit: undefined }))
-    return totals
-  }
-  let afterID = 0
-  for (let page = 0; page < BATCH_MAX_PAGES; page++) {
-    const res = await call({
-      ...base,
-      dry_run: false,
-      after_id: afterID || undefined,
-      limit: BATCH_PAGE_LIMIT,
-    })
-    add(res)
-    if (!res.has_more) break
-    if (!res.next_after_id || res.next_after_id <= afterID) break
-    afterID = res.next_after_id
-  }
-  return totals
+async function openTrash() {
+  trashOpen.value = true
+  await loadTrash()
 }
 
-async function runBatchRetry(base: BatchTaskRequest) {
-  if (batchBusy.value) return
-  batchAction.value = base.task_ids ? 'retry-selected' : 'retry-all'
+function closeTrash() {
+  trashOpen.value = false
+}
+
+async function loadTrash() {
+  trashLoading.value = true
   try {
-    const preflight = await tasksApi.batchRetry({ ...base, dry_run: true })
+    const data = await tasksApi.trash({ limit: 100 })
+    trashTasks.value = data.tasks ?? []
+    trashTotal.value = data.total ?? 0
+    trashCount.value = trashTotal.value
+  } catch (err) {
+    toast.push(errorMessage(err), 'error', 6000)
+  } finally {
+    trashLoading.value = false
+  }
+}
+
+async function restoreFromTrash(taskId: string) {
+  if (trashBusyKey.value || trashClearing.value) return
+  const confirmed = await confirm.ask({
+    title: t('tasks.trash.restoreConfirmTitle'),
+    message: t('tasks.trash.restoreConfirmMessage'),
+    confirmText: t('tasks.trash.restoreConfirm'),
+  })
+  if (!confirmed) return
+  trashBusyKey.value = `restore:${taskId}`
+  try {
+    await tasksApi.restore(taskId)
+    toast.push(t('tasks.trash.restored'), 'success')
+    await Promise.all([loadTrash(), load()])
+  } catch (err) {
+    toast.push(errorMessage(err), 'error', 6000)
+  } finally {
+    trashBusyKey.value = ''
+  }
+}
+
+async function deleteFromTrash(taskId: string) {
+  if (trashBusyKey.value || trashClearing.value) return
+  const confirmed = await confirm.ask({
+    title: t('tasks.trash.deleteForeverTitle'),
+    message: t('tasks.trash.deleteForeverMessage'),
+    confirmText: t('tasks.trash.deleteForeverConfirm'),
+    danger: true,
+  })
+  if (!confirmed) return
+  trashBusyKey.value = `delete:${taskId}`
+  try {
+    await tasksApi.deletePermanent(taskId)
+    toast.push(t('tasks.trash.deleted'), 'success')
+    await loadTrash()
+  } catch (err) {
+    toast.push(errorMessage(err), 'error', 6000)
+  } finally {
+    trashBusyKey.value = ''
+  }
+}
+
+async function clearTrash() {
+  if (trashBusyKey.value || trashClearing.value || trashTotal.value <= 0) return
+  const confirmed = await confirm.ask({
+    title: t('tasks.trash.clearConfirmTitle'),
+    message: t('tasks.trash.clearConfirmMessage', { count: trashTotal.value }),
+    confirmText: t('tasks.trash.clearConfirm'),
+    danger: true,
+  })
+  if (!confirmed) return
+  trashClearing.value = true
+  try {
+    await tasksApi.clearTrash()
+    toast.push(t('tasks.trash.cleared'), 'success')
+    await loadTrash()
+    await load()
+  } catch (err) {
+    toast.push(errorMessage(err), 'error', 6000)
+  } finally {
+    trashClearing.value = false
+  }
+}
+
+function reasonLabel(code?: string) {
+  if (!code) return ''
+  const key = `tasks.batch.reasons.${code}`
+  const label = t(key)
+  return label === key ? code : label
+}
+
+function formatBatchReasons(res: BatchTaskResponse) {
+  const counts = new Map<string, number>()
+  for (const item of res.items ?? []) {
+    if (item.result === 'succeeded' || !item.code) continue
+    counts.set(item.code, (counts.get(item.code) ?? 0) + 1)
+  }
+  return [...counts.entries()]
+    .map(([code, count]) => `${reasonLabel(code)} ${count}`)
+    .join('、')
+}
+
+function batchToastMessage(key: string, res: BatchTaskResponse) {
+  const message = t(key, {
+    succeeded: res.succeeded ?? 0,
+    skipped: res.skipped ?? 0,
+    failed: res.failed ?? 0,
+  })
+  const reasons = formatBatchReasons(res)
+  return reasons ? message + t('tasks.batch.withReasons', { reasons }) : message
+}
+
+async function retrySelected() {
+  if (batchBusy.value || selectedIds.value.length === 0) return
+  const taskIds = [...selectedIds.value]
+  batchAction.value = 'retry-selected'
+  try {
+    const preflight = await tasksApi.batchRetry({ task_ids: taskIds, dry_run: true })
     const count = preflight.matched ?? 0
     if (count <= 0) {
       toast.push(t('tasks.batch.nothingRetry'), 'info')
@@ -358,13 +469,13 @@ async function runBatchRetry(base: BatchTaskRequest) {
       confirmText: t('tasks.confirm.batchRetryConfirm'),
     })
     if (!confirmed) return
-    const totals = await executeBatch((input) => tasksApi.batchRetry(input), base)
+    const res = await tasksApi.batchRetry({ task_ids: taskIds })
     toast.push(
-      t('tasks.batch.retrySummary', totals),
-      totals.failed > 0 ? 'error' : totals.succeeded > 0 ? 'success' : 'info',
-      6000,
+      batchToastMessage('tasks.batch.retrySummary', res),
+      (res.failed ?? 0) > 0 ? 'error' : (res.succeeded ?? 0) > 0 ? 'success' : 'info',
+      8000,
     )
-    if (base.task_ids) selectedIds.value = []
+    selectedIds.value = []
     await load()
   } catch (err) {
     toast.push(errorMessage(err), 'error', 6000)
@@ -373,11 +484,12 @@ async function runBatchRetry(base: BatchTaskRequest) {
   }
 }
 
-async function runBatchDelete(base: BatchTaskRequest) {
-  if (batchBusy.value) return
-  batchAction.value = base.task_ids ? 'delete-selected' : 'delete-all'
+async function deleteSelected() {
+  if (batchBusy.value || selectedIds.value.length === 0) return
+  const taskIds = [...selectedIds.value]
+  batchAction.value = 'delete-selected'
   try {
-    const preflight = await tasksApi.batchDelete({ ...base, dry_run: true })
+    const preflight = await tasksApi.batchDelete({ task_ids: taskIds, dry_run: true })
     const count = preflight.matched ?? 0
     if (count <= 0) {
       toast.push(t('tasks.batch.nothingDelete'), 'info')
@@ -390,37 +502,19 @@ async function runBatchDelete(base: BatchTaskRequest) {
       danger: true,
     })
     if (!confirmed) return
-    const totals = await executeBatch((input) => tasksApi.batchDelete(input), base)
-    if (base.task_ids) selectedIds.value = []
+    const res = await tasksApi.batchDelete({ task_ids: taskIds })
     toast.push(
-      t('tasks.batch.deleteSummary', totals),
-      totals.failed > 0 ? 'error' : totals.succeeded > 0 ? 'success' : 'info',
-      6000,
+      batchToastMessage('tasks.batch.deleteSummary', res),
+      (res.failed ?? 0) > 0 ? 'error' : (res.succeeded ?? 0) > 0 ? 'success' : 'info',
+      8000,
     )
+    selectedIds.value = []
     await load()
   } catch (err) {
     toast.push(errorMessage(err), 'error', 6000)
   } finally {
     batchAction.value = ''
   }
-}
-
-function retrySelected() {
-  if (selectedIds.value.length === 0) return
-  void runBatchRetry({ task_ids: [...selectedIds.value] })
-}
-
-function deleteSelected() {
-  if (selectedIds.value.length === 0) return
-  void runBatchDelete({ task_ids: [...selectedIds.value] })
-}
-
-function retryAllFailed() {
-  void runBatchRetry({ status: 'failed' })
-}
-
-function deleteAllFailed() {
-  void runBatchDelete({ status: 'failed' })
 }
 
 function clearSelection() {
@@ -443,38 +537,50 @@ function clearSelection() {
       </template>
     </PageHeader>
 
-    <div class="filter-bar">
-      <div class="filter-field">
-        <label for="task-status-filter">{{ t('tasks.filters.status') }}</label>
-        <AppSelect id="task-status-filter" v-model="statusFilter" :options="statusOptions" @change="load" />
+    <section class="filter-panel" aria-label="任务筛选">
+      <div class="filter-row">
+        <span class="filter-label">{{ t('tasks.filters.status') }}</span>
+        <div class="filter-options">
+          <button
+            v-for="opt in statusOptions"
+            :key="`status-${opt.value}`"
+            class="filter-chip status-chip"
+            :class="{ active: statusFilter === opt.value }"
+            :data-status="opt.value || undefined"
+            type="button"
+            :aria-pressed="statusFilter === opt.value"
+            @click="chooseStatus(opt.value)"
+          >
+            <span v-if="opt.value" class="status-dot" aria-hidden="true"></span>
+            {{ opt.label }}
+          </button>
+        </div>
+        <div class="filter-meta">
+          <span v-if="loaded" class="count-pill">{{ t('tasks.count', { total }) }}</span>
+          <button class="btn small trash-button" type="button" @click="openTrash">
+            <AppIcon name="trash" :size="14" />
+            {{ t('tasks.trash.button') }}
+            <span v-if="trashCount > 0" class="trash-count">{{ trashCount }}</span>
+          </button>
+        </div>
       </div>
-      <div class="filter-field">
-        <label for="task-type-filter">{{ t('tasks.filters.type') }}</label>
-        <AppSelect id="task-type-filter" v-model="typeFilter" :options="typeOptions" @change="load" />
+      <div class="filter-row">
+        <span class="filter-label">{{ t('tasks.filters.type') }}</span>
+        <div class="filter-options">
+          <button
+            v-for="opt in typeOptions"
+            :key="`type-${opt.value}`"
+            class="filter-chip"
+            :class="{ active: typeFilter === opt.value }"
+            type="button"
+            :aria-pressed="typeFilter === opt.value"
+            @click="chooseType(opt.value)"
+          >
+            {{ opt.label }}
+          </button>
+        </div>
       </div>
-      <div class="filter-spacer"></div>
-      <span v-if="loaded" class="count">{{ t('tasks.count', { total }) }}</span>
-      <div class="task-batch-global">
-        <LoadingButton
-          class="small"
-          :loading="batchAction === 'retry-all'"
-          :disabled="batchBusy"
-          @click="retryAllFailed"
-        >
-          <AppIcon name="refresh" :size="14" />
-          {{ t('tasks.batch.retryAllFailed') }}
-        </LoadingButton>
-        <LoadingButton
-          class="small danger"
-          :loading="batchAction === 'delete-all'"
-          :disabled="batchBusy"
-          @click="deleteAllFailed"
-        >
-          <AppIcon name="trash" :size="14" />
-          {{ t('tasks.batch.deleteAllFailed') }}
-        </LoadingButton>
-      </div>
-    </div>
+    </section>
 
     <div v-if="selectedIds.length > 0" class="task-batch-toolbar">
       <span class="task-batch-count">{{ t('tasks.batch.selected', { count: selectedIds.length }) }}</span>
@@ -554,6 +660,19 @@ function clearSelection() {
       :loading="metadataLoading"
       @close="closeMetadata"
       @download="downloadMetadata"
+    />
+
+    <TrashModal
+      :open="trashOpen"
+      :tasks="trashTasks"
+      :total="trashTotal"
+      :loading="trashLoading"
+      :busy-key="trashBusyKey"
+      :clearing="trashClearing"
+      @close="closeTrash"
+      @restore="restoreFromTrash"
+      @delete-task="deleteFromTrash"
+      @clear="clearTrash"
     />
   </div>
 </template>
