@@ -7,6 +7,7 @@ type Status string
 const (
 	Queued    Status = "queued"
 	Running   Status = "running"
+	Paused    Status = "paused"
 	Completed Status = "completed"
 	Partial   Status = "partial"
 	Failed    Status = "failed"
@@ -26,5 +27,5 @@ func (s Status) IsTerminal() bool {
 }
 
 func Values() []Status {
-	return []Status{Queued, Running, Completed, Partial, Failed, Cancelled}
+	return []Status{Queued, Running, Paused, Completed, Partial, Failed, Cancelled}
 }

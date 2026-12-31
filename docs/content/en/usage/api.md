@@ -538,7 +538,7 @@ Message text is omitted when **Store message text** is disabled. Access hashes, 
 
 ### POST /api/v1/tasks/{task_id}/retry — Retry Failed Files
 
-Creates a new task from the failed files of a terminal task. The bot fetches the original messages again, which also refreshes their file references. Supported for Telegram file tasks (`tgfiles`).
+Creates a new task from the failed or unfinished files of a terminal task. The bot fetches the original messages again, which also refreshes their file references. Supported for Telegram file tasks (`tgfiles`). After the new retry task is created successfully, the original failed task is moved to the recycle bin.
 
 **Path parameter:** `task_id` — the task to retry.
 
@@ -592,7 +592,7 @@ Deletes a terminal task and its recorded items. Use `POST /api/v1/tasks/{task_id
 
 ### POST /api/v1/tasks/batch/retry — Batch Retry Failed Tasks
 
-Creates new retry tasks for a batch of failed tasks using the same rules as single-task retry (only `tgfiles` is supported). Original task records keep their status; each successful item returns the new `task_id` in the response.
+Creates retry tasks for a batch of failed tasks using the same rules as single-task retry (only `tgfiles` is supported). A real retry runs as an asynchronous background job: it immediately returns `202 Accepted` with a `BatchRetryJobResponse` (`job_id`, `status`, `total`, `processed`, `succeeded`, `skipped`, `failed`). Only one batch retry job may run at a time; poll progress with `GET /api/v1/tasks/batch/retry/{job_id}`. After a retry task is created successfully, the original failed task is moved to the recycle bin.
 
 The request body accepts either mode (`task_ids` takes precedence):
 
@@ -677,12 +677,29 @@ The request body has the same shape as batch retry. `task_ids` may include tasks
 |---|---|
 | `queued` | Task is queued and waiting to run |
 | `running` | Task is currently executing |
+| `paused` | Task is paused and can be resumed |
 | `completed` | Task finished successfully |
 | `partial` | Task finished, but one or more files failed |
 | `failed` | Task encountered an error |
 | `cancelled` | Task was cancelled through the cancel endpoint |
 
-Queued tasks and tasks interrupted while running keep their creation parameters and are re-enqueued after a restart. Telegram downloads resume from the partial cache; files whose upload already completed are skipped.
+Queued tasks and tasks interrupted while running keep their creation parameters and are re-enqueued after a restart; paused tasks are not started automatically. Telegram downloads resume from the partial cache; files whose upload already completed are skipped.
+
+### POST /api/v1/tasks/pause — Pause all tasks
+
+Pauses all queued and running tasks and persists the global pause flag. New tasks created while paused are stored directly as `paused`. Running tasks are interrupted immediately and retain their resume data.
+
+### POST /api/v1/tasks/resume — Resume all tasks
+
+Clears the global pause and resumes tasks paused by the global pause. Manually paused tasks stay paused. The response includes `resumed`, `failed`, and optional `errors`.
+
+### POST /api/v1/tasks/{task_id}/pause — Pause one task
+
+Sets a queued or running task to `paused` and interrupts execution while preserving resume parameters and completed files. Returns `202`.
+
+### POST /api/v1/tasks/{task_id}/resume — Resume one task
+
+Rebuilds and resumes a `paused` task (the global pause must be cleared first). Returns `202` with `status` (`queued` or `completed`); if rebuilding fails the task is marked `failed`.
 
 ---
 

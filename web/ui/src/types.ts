@@ -8,7 +8,7 @@ export type JsonValue =
 
 export type JsonObject = { [key: string]: JsonValue }
 
-export type TaskStatus = 'queued' | 'running' | 'completed' | 'partial' | 'failed' | 'cancelled'
+export type TaskStatus = 'queued' | 'running' | 'paused' | 'completed' | 'partial' | 'failed' | 'cancelled'
 
 export interface TaskProgress {
   total_bytes?: number
@@ -59,6 +59,20 @@ export interface TaskItem {
 export interface TaskListResponse {
   tasks: TaskItem[]
   total: number
+  global_paused?: boolean
+}
+
+export interface TaskPauseResponse {
+  task_id: string
+  status: TaskStatus
+}
+
+export interface GlobalPauseResponse {
+  global_paused: boolean
+  paused?: number
+  resumed?: number
+  failed?: number
+  errors?: string[]
 }
 
 export interface TrashTaskCounts {

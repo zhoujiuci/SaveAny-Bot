@@ -91,6 +91,7 @@ type TaskRecord struct {
 	Params        string         `gorm:"type:text"`
 	ParamsVersion int            `gorm:"not null;default:1"`
 	RetryOfTaskID string         `gorm:"size:64;index"`
+	PauseBy       string         `gorm:"size:16"`
 	DeletedAt     gorm.DeletedAt `gorm:"index"`
 	CreatedAt     time.Time
 	StartedAt     *time.Time

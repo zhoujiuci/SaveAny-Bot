@@ -190,6 +190,11 @@ func addTaskWithSource(ctx context.Context, task Executable, source, retryOfTask
 		ParamsVersion: taskspec.Version,
 		RetryOfTaskID: retryOfTaskID,
 	}
+	globallyPaused := IsGlobalPaused()
+	if globallyPaused {
+		record.Status = taskstatus.Paused.String()
+		record.PauseBy = PauseByGlobal
+	}
 	if destination, ok := task.(DestinationInfo); ok {
 		record.StorageName = destination.StorageName()
 		record.StorageID = config.C().GetStorageIDByName(record.StorageName)
@@ -205,6 +210,9 @@ func addTaskWithSource(ctx context.Context, task Executable, source, retryOfTask
 	}
 	if err := database.CreateTaskRecord(ctx, record); err != nil {
 		return fmt.Errorf("create task record for %s: %w", task.TaskID(), err)
+	}
+	if globallyPaused {
+		return nil
 	}
 	if err := initQueue().Add(queue.NewTask(ctx, task.TaskID(), task.Title(), task)); err != nil {
 		if sink != nil {

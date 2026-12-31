@@ -79,7 +79,7 @@ func (f *TaskFactory) CreateUploadTask(
 	return &CreateTaskResponse{
 		TaskID:      taskID,
 		Type:        tasktype.TaskTypeUpload,
-		Status:      TaskStatusQueued,
+		Status:      core.TaskCreationStatus(),
 		StorageID:   storage.ID(target),
 		StorageName: target.Name(),
 		CreatedAt:   createdAt,
@@ -177,7 +177,7 @@ func (f *TaskFactory) createDirectLinksTask(taskID string, createdAt time.Time, 
 	return &CreateTaskResponse{
 		TaskID:      taskID,
 		Type:        tasktype.TaskTypeDirectlinks,
-		Status:      TaskStatusQueued,
+		Status:      core.TaskCreationStatus(),
 		StorageID:   storage.ID(stor),
 		StorageName: stor.Name(),
 		CreatedAt:   createdAt,
@@ -204,7 +204,7 @@ func (f *TaskFactory) createYTDLPTask(taskID string, createdAt time.Time, req *C
 	return &CreateTaskResponse{
 		TaskID:      taskID,
 		Type:        tasktype.TaskTypeYtdlp,
-		Status:      TaskStatusQueued,
+		Status:      core.TaskCreationStatus(),
 		StorageID:   storage.ID(stor),
 		StorageName: stor.Name(),
 		CreatedAt:   createdAt,
@@ -246,7 +246,7 @@ func (f *TaskFactory) createAria2Task(taskID string, createdAt time.Time, req *C
 	return &CreateTaskResponse{
 		TaskID:      taskID,
 		Type:        tasktype.TaskTypeAria2,
-		Status:      TaskStatusQueued,
+		Status:      core.TaskCreationStatus(),
 		StorageID:   storage.ID(stor),
 		StorageName: stor.Name(),
 		CreatedAt:   createdAt,
@@ -281,7 +281,7 @@ func (f *TaskFactory) createParsedTask(taskID string, createdAt time.Time, req *
 	return &CreateTaskResponse{
 		TaskID:      taskID,
 		Type:        tasktype.TaskTypeParseditem,
-		Status:      TaskStatusQueued,
+		Status:      core.TaskCreationStatus(),
 		StorageID:   storage.ID(stor),
 		StorageName: stor.Name(),
 		CreatedAt:   createdAt,
@@ -341,7 +341,7 @@ func (f *TaskFactory) createTGFilesTask(taskID string, createdAt time.Time, req 
 	return &CreateTaskResponse{
 		TaskID:      taskID,
 		Type:        tasktype.TaskTypeTgfiles,
-		Status:      TaskStatusQueued,
+		Status:      core.TaskCreationStatus(),
 		StorageID:   storage.ID(stor),
 		StorageName: stor.Name(),
 		CreatedAt:   createdAt,
@@ -378,7 +378,7 @@ func (f *TaskFactory) createTPHPicsTask(taskID string, createdAt time.Time, req 
 	return &CreateTaskResponse{
 		TaskID:      taskID,
 		Type:        tasktype.TaskTypeTphpics,
-		Status:      TaskStatusQueued,
+		Status:      core.TaskCreationStatus(),
 		StorageID:   storage.ID(stor),
 		StorageName: stor.Name(),
 		CreatedAt:   createdAt,
@@ -442,7 +442,7 @@ func (f *TaskFactory) createTransferTask(taskID string, createdAt time.Time, req
 	return &CreateTaskResponse{
 		TaskID:      taskID,
 		Type:        tasktype.TaskTypeTransfer,
-		Status:      TaskStatusQueued,
+		Status:      core.TaskCreationStatus(),
 		StorageID:   params.TargetStorageID,
 		StorageName: targetStor.Name(),
 		CreatedAt:   createdAt,

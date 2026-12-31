@@ -86,6 +86,7 @@ type TaskStatus = taskstatus.Status
 const (
 	TaskStatusQueued    = taskstatus.Queued
 	TaskStatusRunning   = taskstatus.Running
+	TaskStatusPaused    = taskstatus.Paused
 	TaskStatusCompleted = taskstatus.Completed
 	TaskStatusPartial   = taskstatus.Partial
 	TaskStatusFailed    = taskstatus.Failed
@@ -168,8 +169,9 @@ type TaskMetadataItem struct {
 }
 
 type TasksListResponse struct {
-	Tasks []TaskInfoResponse `json:"tasks"`
-	Total int64              `json:"total"`
+	Tasks        []TaskInfoResponse `json:"tasks"`
+	Total        int64              `json:"total"`
+	GlobalPaused bool               `json:"global_paused"`
 }
 
 type TrashTaskCounts struct {

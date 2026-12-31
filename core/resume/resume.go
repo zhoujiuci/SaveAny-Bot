@@ -69,6 +69,9 @@ func Run(ctx context.Context) {
 }
 
 func runOnce(ctx context.Context) (pending int) {
+	if core.IsGlobalPaused() {
+		return 0
+	}
 	scanMu.Lock()
 	defer scanMu.Unlock()
 

@@ -10,7 +10,7 @@ import (
 
 // CurrentSchemaVersion is the database schema expected by this build.
 // Bump it together with a new entry in schemaMigrations.
-const CurrentSchemaVersion = 3
+const CurrentSchemaVersion = 4
 
 type schemaMigration struct {
 	version int
@@ -21,6 +21,7 @@ var schemaMigrations = []schemaMigration{
 	{version: 1, up: baselineSchema},
 	{version: 2, up: func(tx *gorm.DB) error { return tx.AutoMigrate(&User{}) }},
 	{version: 3, up: func(tx *gorm.DB) error { return tx.AutoMigrate(&TaskRecord{}) }},
+	{version: 4, up: func(tx *gorm.DB) error { return tx.AutoMigrate(&TaskRecord{}) }},
 }
 
 func baselineSchema(tx *gorm.DB) error {

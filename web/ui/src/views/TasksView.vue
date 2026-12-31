@@ -35,6 +35,8 @@ const total = ref(0)
 const statusFilter = ref('')
 const typeFilter = ref('')
 const busyId = ref('')
+const globalPaused = ref(false)
+const globalBusy = ref(false)
 const selectedIds = ref<string[]>([])
 const batchAction = ref('')
 const retryJob = ref<BatchRetryJobResponse | null>(null)
@@ -69,6 +71,7 @@ const statusOptions = computed(() => [
   { value: '', label: t('tasks.filters.allStatuses') },
   { value: 'queued', label: t('tasks.status.queued') },
   { value: 'running', label: t('tasks.status.running') },
+  { value: 'paused', label: t('tasks.status.paused') },
   { value: 'completed', label: t('tasks.status.completed') },
   { value: 'partial', label: t('tasks.status.partial') },
   { value: 'failed', label: t('tasks.status.failed') },
@@ -103,6 +106,7 @@ async function load() {
     const data = await tasksApi.list({ status: statusFilter.value, type: typeFilter.value, limit: 100 })
     tasks.value = data.tasks ?? []
     total.value = data.total ?? 0
+    globalPaused.value = data.global_paused ?? false
     const visible = new Set(tasks.value.map((task) => task.task_id))
     selectedIds.value = selectedIds.value.filter((id) => visible.has(id))
   } catch (err) {
@@ -249,8 +253,62 @@ async function cancel(taskId: string) {
   }
 }
 
-async function retry(taskId: string) {
-  const confirmed = await confirm.ask({
+async function pauseTask(taskId: string) {
+  busyId.value = taskId
+  try {
+    await tasksApi.pause(taskId)
+    toast.push(t('tasks.pause.taskPaused'), 'success')
+    await load()
+  } catch (err) {
+    toast.push(errorMessage(err), 'error', 6000)
+  } finally {
+    busyId.value = ''
+  }
+}
+
+async function resumeTask(taskId: string) {
+  if (globalPaused.value) {
+    toast.push(t('tasks.pause.pausedBanner'), 'info', 6000)
+    return
+  }
+  busyId.value = taskId
+  try {
+    await tasksApi.resume(taskId)
+    toast.push(t('tasks.pause.taskResumed'), 'success')
+    await load()
+  } catch (err) {
+    toast.push(errorMessage(err), 'error', 6000)
+  } finally {
+    busyId.value = ''
+  }
+}
+
+async function toggleGlobalPause() {
+  if (globalBusy.value) return
+  globalBusy.value = true
+  try {
+    if (globalPaused.value) {
+      const res = await tasksApi.resumeAll()
+      globalPaused.value = res.global_paused
+      toast.push(
+        t('tasks.pause.allResumed', { resumed: res.resumed ?? 0, failed: res.failed ?? 0 }),
+        (res.failed ?? 0) > 0 ? 'error' : 'success',
+        7000,
+      )
+    } else {
+      const res = await tasksApi.pauseAll()
+      globalPaused.value = res.global_paused
+      toast.push(t('tasks.pause.allPaused', { count: res.paused ?? 0 }), 'info', 6000)
+    }
+    await load()
+  } catch (err) {
+    toast.push(errorMessage(err), 'error', 6000)
+  } finally {
+    globalBusy.value = false
+  }
+}
+
+async function retry(taskId: string) {  const confirmed = await confirm.ask({
     title: t('tasks.confirm.retryTitle'),
     message: t('tasks.confirm.retryMessage'),
     confirmText: t('tasks.confirm.retryConfirm'),
@@ -518,6 +576,20 @@ function clearSelection() {
   <div class="stack">
     <PageHeader :title="t('nav.tasks')">
       <template #actions>
+        <button
+          class="btn small"
+          :class="{ primary: globalPaused }"
+          type="button"
+          :disabled="globalBusy"
+          @click="toggleGlobalPause"
+        >
+          <AppIcon :name="globalPaused ? 'play' : 'pause'" :size="15" />
+          {{
+            globalBusy
+              ? t(globalPaused ? 'tasks.pause.resuming' : 'tasks.pause.pausing')
+              : t(globalPaused ? 'tasks.pause.globalResume' : 'tasks.pause.globalPause')
+          }}
+        </button>
         <button class="btn small" type="button" @click="load">
           <AppIcon name="refresh" :size="15" />
           {{ t('common.actions.refresh') }}
@@ -573,6 +645,15 @@ function clearSelection() {
       </div>
     </section>
 
+    <div v-if="globalPaused" class="pause-banner" role="status">
+      <AppIcon name="pause" :size="16" />
+      <span>{{ t('tasks.pause.pausedBanner') }}</span>
+      <button class="btn small primary" type="button" :disabled="globalBusy" @click="toggleGlobalPause">
+        <AppIcon name="play" :size="14" />
+        {{ globalBusy ? t('tasks.pause.resuming') : t('tasks.pause.globalResume') }}
+      </button>
+    </div>
+
     <div v-if="selectedIds.length > 0 || retryInProgress" class="task-batch-toolbar">
       <span class="task-batch-count">
         {{ retryInProgress ? retryProgressText : t('tasks.batch.selected', { count: selectedIds.length }) }}
@@ -610,6 +691,8 @@ function clearSelection() {
       :selected-ids="selectedIds"
       @update:selected-ids="selectedIds = $event"
       @cancel="cancel"
+      @pause="pauseTask"
+      @resume="resumeTask"
       @metadata="openMetadata"
       @remove="remove"
       @retry="retry"

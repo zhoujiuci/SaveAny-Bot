@@ -38,6 +38,8 @@ func TestDuplicateAdd(t *testing.T) {
 	}
 	if err := q.Add(t1); err == nil {
 		t.Fatal("expected error on duplicate Add, got nil")
+	} else if !errors.Is(err, queue.ErrTaskAlreadyExists) {
+		t.Fatalf("duplicate Add error = %v, want ErrTaskAlreadyExists", err)
 	}
 }
 

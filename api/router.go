@@ -86,6 +86,8 @@ func NewHandler(deps Deps) http.Handler {
 	mux.HandleFunc("POST /api/v1/telegram/userbot/sync-peers", s.syncUserbotPeers)
 
 	mux.HandleFunc("GET /api/v1/tasks", s.listTasks)
+	mux.HandleFunc("POST /api/v1/tasks/pause", s.pauseAllTasks)
+	mux.HandleFunc("POST /api/v1/tasks/resume", s.resumeAllTasks)
 	mux.HandleFunc("GET /api/v1/tasks/trash", s.listTrashTasks)
 	mux.HandleFunc("DELETE /api/v1/tasks/trash", s.clearTrashTasks)
 	mux.HandleFunc("POST /api/v1/tasks", s.createTask)
@@ -95,6 +97,8 @@ func NewHandler(deps Deps) http.Handler {
 	mux.HandleFunc("GET /api/v1/tasks/{id}", s.getTask)
 	mux.HandleFunc("GET /api/v1/tasks/{id}/metadata", s.getTaskMetadata)
 	mux.HandleFunc("POST /api/v1/tasks/{id}/cancel", s.cancelTask)
+	mux.HandleFunc("POST /api/v1/tasks/{id}/pause", s.pauseTask)
+	mux.HandleFunc("POST /api/v1/tasks/{id}/resume", s.resumeTask)
 	mux.HandleFunc("POST /api/v1/tasks/{id}/retry", s.retryTask)
 	mux.HandleFunc("POST /api/v1/tasks/{id}/restore", s.restoreTask)
 	mux.HandleFunc("DELETE /api/v1/tasks/{id}/trash", s.permanentlyDeleteTask)

@@ -274,17 +274,54 @@ func ClearTrashTaskRecords(ctx context.Context) (int64, error) {
 	return deleted, err
 }
 
-// HasActiveRetryTask reports whether originalTaskID already has a queued or
-// running retry child task.
+// HasActiveRetryTask reports whether originalTaskID already has a queued,
+// running, or paused retry child task.
 func HasActiveRetryTask(ctx context.Context, originalTaskID string) (bool, error) {
 	var count int64
 	err := db.WithContext(ctx).Model(&TaskRecord{}).
 		Where("retry_of_task_id = ? AND status IN ?", originalTaskID, []string{
 			taskstatus.Queued.String(),
 			taskstatus.Running.String(),
+			taskstatus.Paused.String(),
 		}).
 		Count(&count).Error
 	return count > 0, err
+}
+
+// ListActiveTaskRecords returns queued and running task records.
+func ListActiveTaskRecords(ctx context.Context) ([]TaskRecord, error) {
+	var records []TaskRecord
+	err := db.WithContext(ctx).
+		Where("status IN ?", []string{taskstatus.Queued.String(), taskstatus.Running.String()}).
+		Order("id ASC").
+		Find(&records).Error
+	return records, err
+}
+
+// ListPausedTaskRecordsByReason returns paused records for a pause reason.
+func ListPausedTaskRecordsByReason(ctx context.Context, reason string) ([]TaskRecord, error) {
+	var records []TaskRecord
+	query := db.WithContext(ctx).Where("status = ?", taskstatus.Paused.String())
+	if reason != "" {
+		query = query.Where("pause_by = ?", reason)
+	}
+	err := query.Order("id ASC").Find(&records).Error
+	return records, err
+}
+
+// PauseActiveTaskRecords marks queued and running records as paused in bulk.
+// It is used at startup when the persisted global pause flag is still on.
+func PauseActiveTaskRecords(ctx context.Context, reason string) (int64, error) {
+	result := db.WithContext(ctx).Model(&TaskRecord{}).
+		Where("status IN ?", []string{taskstatus.Queued.String(), taskstatus.Running.String()}).
+		Updates(map[string]any{
+			"status":      taskstatus.Paused.String(),
+			"pause_by":    reason,
+			"error":       "",
+			"started_at":  nil,
+			"finished_at": nil,
+		})
+	return result.RowsAffected, result.Error
 }
 
 func replaceTaskItems(tx *gorm.DB, taskID string, items []TaskItemRecord) error {

@@ -23,6 +23,8 @@ const props = withDefaults(
 
 const emit = defineEmits<{
   cancel: [taskId: string]
+  pause: [taskId: string]
+  resume: [taskId: string]
   metadata: [taskId: string]
   remove: [taskId: string]
   retry: [taskId: string]
@@ -64,6 +66,10 @@ function canRetry(task: TaskItem): boolean {
 }
 
 function isActive(status: string): boolean {
+  return status === 'queued' || status === 'running' || status === 'paused'
+}
+
+function isPausable(status: string): boolean {
   return status === 'queued' || status === 'running'
 }
 
@@ -163,6 +169,26 @@ function progressText(task: TaskItem): string {
           <td class="muted" style="white-space: nowrap">{{ formatDateTime(task.created_at) }}</td>
           <td>
             <div class="actions">
+              <button
+                v-if="isPausable(task.status)"
+                class="btn small"
+                type="button"
+                :disabled="busyId === task.task_id"
+                @click="emit('pause', task.task_id)"
+              >
+                <AppIcon name="pause" :size="14" />
+                {{ t('common.actions.pause') }}
+              </button>
+              <button
+                v-if="task.status === 'paused'"
+                class="btn small"
+                type="button"
+                :disabled="busyId === task.task_id"
+                @click="emit('resume', task.task_id)"
+              >
+                <AppIcon name="play" :size="14" />
+                {{ t('common.actions.resume') }}
+              </button>
               <button
                 v-if="isActive(task.status)"
                 class="btn small"
@@ -276,6 +302,26 @@ function progressText(task: TaskItem): string {
       <div class="task-mobile-foot">
         <span class="task-mobile-time">{{ formatDateTime(task.created_at) }}</span>
         <div class="actions">
+          <button
+            v-if="isPausable(task.status)"
+            class="btn small"
+            type="button"
+            :disabled="busyId === task.task_id"
+            @click="emit('pause', task.task_id)"
+          >
+            <AppIcon name="pause" :size="14" />
+            {{ t('common.actions.pause') }}
+          </button>
+          <button
+            v-if="task.status === 'paused'"
+            class="btn small"
+            type="button"
+            :disabled="busyId === task.task_id"
+            @click="emit('resume', task.task_id)"
+          >
+            <AppIcon name="play" :size="14" />
+            {{ t('common.actions.resume') }}
+          </button>
           <button
             v-if="isActive(task.status)"
             class="btn small"

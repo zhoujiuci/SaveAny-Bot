@@ -60,8 +60,18 @@ func (a *App) Done() <-chan struct{} { return a.ctx.Done() }
 
 func (a *App) Start() error {
 	bot.SetRestartHandler(a.RequestRestart)
+	if err := core.LoadPauseState(a.ctx); err != nil {
+		log.Errorf("Failed to load task pause state: %v", err)
+	}
 	if err := database.MarkInterruptedTaskRecords(a.ctx); err != nil {
 		log.Errorf("Failed to mark interrupted tasks: %v", err)
+	}
+	if core.IsGlobalPaused() {
+		if paused, err := database.PauseActiveTaskRecords(a.ctx, core.PauseByGlobal); err != nil {
+			log.Errorf("Failed to pause active tasks on startup: %v", err)
+		} else if paused > 0 {
+			log.Infof("Kept %d active task(s) paused because global pause is enabled", paused)
+		}
 	}
 	worker.Init(a.ctx, a.opts.DataDir)
 	core.RegisterArtifactCleaner(tasktype.TaskTypeTgfiles, cleanupTGFilesArtifacts)

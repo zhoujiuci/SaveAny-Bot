@@ -538,7 +538,7 @@ curl -X POST "http://127.0.0.1:28080/api/v1/uploads?storage_id=1&path=uploads&fi
 
 ### POST /api/v1/tasks/{task_id}/retry — 重试失败文件
 
-使用已完成任务中失败的文件创建新任务。Bot 会重新拉取原始消息，同时刷新文件引用。仅支持 Telegram 文件任务（`tgfiles`）。
+使用已完成任务中失败或未完成的文件创建新任务。Bot 会重新拉取原始消息，同时刷新文件引用。仅支持 Telegram 文件任务（`tgfiles`）。新重试任务成功创建后，原失败任务会自动移入回收站。
 
 **路径参数：** `task_id` — 要重试的任务。
 
@@ -592,7 +592,7 @@ curl -X POST "http://127.0.0.1:28080/api/v1/uploads?storage_id=1&path=uploads&fi
 
 ### POST /api/v1/tasks/batch/retry — 批量重试失败任务
 
-为一批失败任务创建新的重试任务，复用单任务重试的规则（仅 `tgfiles` 支持）。不会修改原任务记录的状态；每个成功项会在响应中返回新的 `task_id`。
+为一批失败任务创建新的重试任务，复用单任务重试的规则（仅 `tgfiles` 支持）。正式重试为异步后台任务：立即返回 `202 Accepted` 和 `BatchRetryJobResponse`（`job_id`、`status`、`total`、`processed`、`succeeded`、`skipped`、`failed`），同一时间只允许一个批量重试任务运行；通过 `GET /api/v1/tasks/batch/retry/{job_id}` 查询进度。重试任务成功创建后，原失败任务会移入回收站。
 
 请求体支持两种方式（二选一，`task_ids` 优先）：
 
@@ -677,12 +677,29 @@ curl -X POST "http://127.0.0.1:28080/api/v1/uploads?storage_id=1&path=uploads&fi
 |---|---|
 | `queued` | 已入队，等待执行 |
 | `running` | 正在执行 |
+| `paused` | 已暂停，可恢复继续执行 |
 | `completed` | 已成功完成 |
 | `partial` | 已完成，但部分文件失败 |
 | `failed` | 执行失败 |
 | `cancelled` | 已通过取消接口取消 |
 
-排队中的任务和进程停止时正在运行的任务都会保存创建参数，重启后自动重新入队。Telegram 下载会从部分缓存继续，已完成上传的文件会被跳过。
+排队中的任务和进程停止时正在运行的任务都会保存创建参数，重启后自动重新入队；已暂停的任务不会自动开始。Telegram 下载会从部分缓存继续，已完成上传的文件会被跳过。
+
+### POST /api/v1/tasks/pause — 全局暂停
+
+暂停所有排队中和运行中的任务，并持久化全局暂停状态；暂停期间新建任务会直接以 `paused` 状态保存。运行中任务会立即中断并保留断点数据。
+
+### POST /api/v1/tasks/resume — 全局恢复
+
+清除全局暂停并恢复由全局暂停转入 `paused` 的任务；手动暂停的任务保持暂停。响应包含 `resumed`、`failed` 和可选的 `errors`。
+
+### POST /api/v1/tasks/{task_id}/pause — 暂停单个任务
+
+将排队中或运行中的任务置为 `paused` 并中断执行，保留恢复所需参数和已完成文件。返回 `202`。
+
+### POST /api/v1/tasks/{task_id}/resume — 恢复单个任务
+
+重新构建并恢复一个 `paused` 任务（需先解除全局暂停）。返回 `202` 及 `status`（`queued` 或 `completed`）；任务恢复失败会标记为 `failed`。
 
 ---
 

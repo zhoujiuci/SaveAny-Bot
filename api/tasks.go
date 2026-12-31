@@ -105,7 +105,7 @@ func (s *server) listTasks(w http.ResponseWriter, r *http.Request) {
 		resp.MetadataAvailable = metadataCounts[records[i].TaskID] > 0
 		tasks = append(tasks, resp)
 	}
-	WriteJSON(w, http.StatusOK, TasksListResponse{Tasks: tasks, Total: total})
+	WriteJSON(w, http.StatusOK, TasksListResponse{Tasks: tasks, Total: total, GlobalPaused: core.IsGlobalPaused()})
 }
 
 func (s *server) getTask(w http.ResponseWriter, r *http.Request) {
@@ -208,7 +208,11 @@ func (s *server) retryTask(w http.ResponseWriter, r *http.Request) {
 	newID, count, err := retry.FailedTask(s.deps.Ctx, []*ext.Context{bot.ExtContext(), userclient.GetCtx()}, record.TaskID)
 	switch {
 	case err == nil:
-		WriteJSON(w, http.StatusAccepted, map[string]any{"task_id": newID, "status": TaskStatusQueued, "file_count": count})
+		status := TaskStatusQueued
+		if core.IsGlobalPaused() {
+			status = TaskStatusPaused
+		}
+		WriteJSON(w, http.StatusAccepted, map[string]any{"task_id": newID, "status": status, "file_count": count})
 	case errors.Is(err, retry.ErrTaskActive):
 		WriteError(w, http.StatusConflict, "task_active", err.Error())
 	case errors.Is(err, retry.ErrAlreadyRetrying):

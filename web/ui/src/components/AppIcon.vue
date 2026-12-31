@@ -55,6 +55,7 @@ const paths: Record<string, string[]> = {
   chevronRight: ['m9 18 6-6-6-6'],
   arrowRight: ['M5 12h14', 'm12 5 7 7-7 7'],
   play: ['M7 4v16l13-8Z'],
+  pause: ['M8 5v14', 'M16 5v14'],
   stop: ['M6 6h12v12H6z'],
   trash: [
     'M3 6h18',

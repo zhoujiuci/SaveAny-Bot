@@ -19,6 +19,7 @@ func (s *server) systemInfo(w http.ResponseWriter, r *http.Request) {
 		"data_dir":       s.deps.DataDir,
 		"db_path":        s.deps.DBPath,
 		"workers":        cfg.Workers,
+		"global_paused":  core.IsGlobalPaused(),
 		"queued_tasks":   len(core.GetQueuedTasks(r.Context())),
 		"running_tasks":  len(core.GetRunningTasks(r.Context())),
 	})

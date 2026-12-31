@@ -10,6 +10,7 @@ import type {
   JsonObject,
   CreateUserInput,
   FilesystemListing,
+  GlobalPauseResponse,
   MeResponse,
   OnboardingStatus,
   SettingsMap,
@@ -21,6 +22,7 @@ import type {
   TaskCreated,
   TaskItem,
   TaskListResponse,
+  TaskPauseResponse,
   TaskMetadataResponse,
   TrashTasksResponse,
   TaskTypeInfo,
@@ -387,6 +389,24 @@ export const tasksApi = {
       `/tasks/${encodeURIComponent(taskId)}/cancel`,
       { method: 'POST', body: {} },
     )
+  },
+  pause(taskId: string) {
+    return request<TaskPauseResponse>(`/tasks/${encodeURIComponent(taskId)}/pause`, {
+      method: 'POST',
+      body: {},
+    })
+  },
+  resume(taskId: string) {
+    return request<TaskPauseResponse>(`/tasks/${encodeURIComponent(taskId)}/resume`, {
+      method: 'POST',
+      body: {},
+    })
+  },
+  pauseAll() {
+    return request<GlobalPauseResponse>('/tasks/pause', { method: 'POST', body: {} })
+  },
+  resumeAll() {
+    return request<GlobalPauseResponse>('/tasks/resume', { method: 'POST', body: {} })
   },
   remove(taskId: string) {
     return request<void>(`/tasks/${encodeURIComponent(taskId)}`, { method: 'DELETE' })

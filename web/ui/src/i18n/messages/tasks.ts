@@ -12,6 +12,7 @@ export const zhHans = {
     status: {
       queued: '排队中',
       running: '进行中',
+      paused: '已暂停',
       completed: '已完成',
       partial: '部分完成',
       failed: '失败',
@@ -96,6 +97,19 @@ export const zhHans = {
     progress: {
       files: '{done} / {total} 个文件',
       separator: '，',
+    },
+    pause: {
+      globalPause: '全局暂停',
+      globalResume: '恢复全部',
+      pausedBanner: '已全局暂停下载。当前任务和新任务都会保持暂停，点击“恢复全部”继续。',
+      resume: '恢复',
+      pause: '暂停',
+      taskPaused: '任务已暂停',
+      taskResumed: '任务已恢复',
+      allPaused: '已全局暂停，共暂停 {count} 个任务',
+      allResumed: '已恢复下载：恢复 {resumed} 个任务，失败 {failed} 个',
+      resuming: '正在恢复…',
+      pausing: '正在暂停…',
     },
     toast: {
       created: '任务已创建',
@@ -275,6 +289,7 @@ export const en = {
     status: {
       queued: 'Queued',
       running: 'Running',
+      paused: 'Paused',
       completed: 'Completed',
       partial: 'Partial',
       failed: 'Failed',
@@ -359,6 +374,19 @@ export const en = {
     progress: {
       files: '{done} / {total} files',
       separator: ', ',
+    },
+    pause: {
+      globalPause: 'Pause all',
+      globalResume: 'Resume all',
+      pausedBanner: 'All downloads are paused. Current and newly created tasks stay paused until you choose “Resume all”.',
+      resume: 'Resume',
+      pause: 'Pause',
+      taskPaused: 'Task paused',
+      taskResumed: 'Task resumed',
+      allPaused: 'All downloads paused ({count} tasks paused)',
+      allResumed: 'Downloads resumed: {resumed} resumed, {failed} failed',
+      resuming: 'Resuming…',
+      pausing: 'Pausing…',
     },
     toast: {
       created: 'Task created',

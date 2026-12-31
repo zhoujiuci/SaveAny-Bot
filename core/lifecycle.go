@@ -179,8 +179,9 @@ func CancelTask(ctx context.Context, id string) error {
 	cancel := func() error {
 		// Persist cancellation before cancelling the context to distinguish it
 		// from a restart and prevent the worker from overwriting the status.
-		updated, err := database.TransitionTaskRecord(recordCtx, id, []taskstatus.Status{taskstatus.Queued, taskstatus.Running}, map[string]any{
+		updated, err := database.TransitionTaskRecord(recordCtx, id, []taskstatus.Status{taskstatus.Queued, taskstatus.Running, taskstatus.Paused}, map[string]any{
 			"status":      taskstatus.Cancelled,
+			"pause_by":    "",
 			"finished_at": time.Now(),
 		})
 		if err != nil {
@@ -190,7 +191,11 @@ func CancelTask(ctx context.Context, id string) error {
 			return ErrTaskNotActive
 		}
 		if task != nil {
-			task.Cancel()
+			if q.IsRunning(id) {
+				task.Cancel()
+			} else {
+				q.RemoveQueued(id)
+			}
 		}
 		return nil
 	}

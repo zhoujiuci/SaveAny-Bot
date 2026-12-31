@@ -14,6 +14,7 @@ type TaskQueue[T any] struct {
 	mu             sync.RWMutex
 	cond           *sync.Cond
 	closed         bool
+	paused         bool
 }
 
 func NewTaskQueue[T any]() *TaskQueue[T] {
@@ -26,6 +27,10 @@ func NewTaskQueue[T any]() *TaskQueue[T] {
 	return tq
 }
 
+// ErrTaskAlreadyExists is returned by Add when the queue already tracks a task
+// with the same ID in the queued or running maps.
+var ErrTaskAlreadyExists = errors.New("task already exists")
+
 func (tq *TaskQueue[T]) Add(task *Task[T]) error {
 	tq.mu.Lock()
 	defer tq.mu.Unlock()
@@ -35,7 +40,7 @@ func (tq *TaskQueue[T]) Add(task *Task[T]) error {
 	}
 
 	if _, exists := tq.taskMap[task.ID]; exists {
-		return fmt.Errorf("task with ID %s already exists", task.ID)
+		return fmt.Errorf("%w: task with ID %s already exists", ErrTaskAlreadyExists, task.ID)
 	}
 
 	if task.Cancelled() {
@@ -60,8 +65,11 @@ func (tq *TaskQueue[T]) Get() (*Task[T], error) {
 	defer tq.mu.Unlock()
 
 	for {
-		for tq.tasks.Len() == 0 && !tq.closed {
+		for !tq.closed && (tq.paused || tq.tasks.Len() == 0) {
 			tq.cond.Wait()
+		}
+		if tq.closed && tq.tasks.Len() == 0 {
+			return nil, ErrQueueClosed
 		}
 
 		for tq.tasks.Len() > 0 {
@@ -192,6 +200,43 @@ func (tq *TaskQueue[T]) QueuedTasks() []TaskInfo {
 		}
 	}
 	return tasks
+}
+
+// RemoveQueued removes and cancels a task that has not started yet.
+// It returns false when the task is unknown or already running.
+func (tq *TaskQueue[T]) RemoveQueued(taskID string) bool {
+	tq.mu.Lock()
+	defer tq.mu.Unlock()
+	task, ok := tq.taskMap[taskID]
+	if !ok {
+		return false
+	}
+	if _, running := tq.runningTaskMap[taskID]; running {
+		return false
+	}
+	if task.element != nil {
+		tq.tasks.Remove(task.element)
+		task.element = nil
+	}
+	delete(tq.taskMap, taskID)
+	task.Cancel()
+	return true
+}
+
+// SetPaused blocks Get from handing out queued tasks while paused.
+func (tq *TaskQueue[T]) SetPaused(paused bool) {
+	tq.mu.Lock()
+	tq.paused = paused
+	tq.mu.Unlock()
+	if !paused {
+		tq.cond.Broadcast()
+	}
+}
+
+func (tq *TaskQueue[T]) Paused() bool {
+	tq.mu.RLock()
+	defer tq.mu.RUnlock()
+	return tq.paused
 }
 
 // CancelTask cancels a task by its ID.

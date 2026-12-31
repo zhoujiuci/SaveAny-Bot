@@ -94,6 +94,7 @@ export function formatBytes(bytes?: number): string {
 const taskStatusLabels: Record<string, string> = {
   queued: 'states.queued',
   running: 'states.running',
+  paused: 'states.paused',
   completed: 'states.completed',
   partial: 'states.partial',
   failed: 'states.failed',
@@ -109,6 +110,8 @@ export function taskStatusTone(status: string): string {
   switch (status) {
     case 'running':
       return 'info'
+    case 'paused':
+      return 'warning'
     case 'completed':
       return 'success'
     case 'partial':

@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"path"
 
+	"github.com/charmbracelet/log"
 	"github.com/krau/SaveAny-Bot/common/utils/tgutil"
 	"github.com/krau/SaveAny-Bot/core"
 	"github.com/krau/SaveAny-Bot/core/tasks/batchtfile"
@@ -16,6 +17,7 @@ import (
 	"github.com/krau/SaveAny-Bot/database"
 	"github.com/krau/SaveAny-Bot/pkg/enums/taskstatus"
 	"github.com/krau/SaveAny-Bot/pkg/enums/tasktype"
+	"github.com/krau/SaveAny-Bot/pkg/queue"
 	tfilepkg "github.com/krau/SaveAny-Bot/pkg/tfile"
 	"github.com/krau/SaveAny-Bot/storage"
 	"github.com/krau/mygotg/ext"
@@ -58,6 +60,7 @@ func FailedTask(ctx context.Context, extCtxs []*ext.Context, taskID string) (str
 		return "", 0, fmt.Errorf("check active retry task: %w", err)
 	}
 	if activeRetry {
+		moveFailedTaskToTrash(ctx, taskID)
 		return "", 0, ErrAlreadyRetrying
 	}
 	items, err := database.ListTaskItems(ctx, taskID)
@@ -132,9 +135,24 @@ func FailedTask(ctx context.Context, extCtxs []*ext.Context, taskID string) (str
 		task = batchtfile.NewBatchTGFileTask(newID, taskCtx, elems, nil, true)
 	}
 	if err := core.AddRetryTaskWithSource(taskCtx, task, core.TaskSourceRetry, record.TaskID); err != nil {
+		if errors.Is(err, queue.ErrTaskAlreadyExists) {
+			moveFailedTaskToTrash(ctx, record.TaskID)
+			return "", 0, ErrAlreadyRetrying
+		}
 		return "", 0, fmt.Errorf("failed to enqueue retry task: %w", err)
 	}
+	// The retry task now owns the failed files; move the original failed task
+	// into the recycle bin so it can be restored or permanently deleted.
+	moveFailedTaskToTrash(ctx, record.TaskID)
 	return newID, len(elems), nil
+}
+
+// moveFailedTaskToTrash soft-deletes the original failed task so it appears in
+// the recycle bin and can still be restored from there.
+func moveFailedTaskToTrash(ctx context.Context, taskID string) {
+	if err := database.MoveTaskRecordToTrash(context.WithoutCancel(ctx), taskID); err != nil {
+		log.FromContext(ctx).Errorf("Moving failed task %s to trash failed: %v", taskID, err)
+	}
 }
 
 func itemStorage(ctx context.Context, item database.TaskItemRecord, record *database.TaskRecord) (storage.Storage, error) {

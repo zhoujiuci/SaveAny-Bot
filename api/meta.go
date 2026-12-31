@@ -47,6 +47,7 @@ func (s *server) meta(w http.ResponseWriter, _ *http.Request) {
 		TaskStatuses: []string{
 			string(TaskStatusQueued),
 			string(TaskStatusRunning),
+			string(TaskStatusPaused),
 			string(TaskStatusCompleted),
 			string(TaskStatusPartial),
 			string(TaskStatusFailed),

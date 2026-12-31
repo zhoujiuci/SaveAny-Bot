@@ -191,6 +191,34 @@ tbody tr:hover {
   color: var(--text-3);
 }
 
+.status-chip[data-status='paused'] .status-dot {
+  color: var(--warning);
+}
+
+.pause-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  color: var(--warning);
+  background: var(--warning-soft);
+  border: 1px solid color-mix(in srgb, var(--warning) 28%, var(--line));
+  border-radius: 12px;
+  font-size: 13px;
+}
+
+.pause-banner > span {
+  flex: 1 1 220px;
+  min-width: 0;
+  line-height: 1.5;
+}
+
+.pause-banner .btn {
+  flex: none;
+  margin-left: auto;
+}
+
 .filter-meta {
   display: flex;
   align-items: center;
