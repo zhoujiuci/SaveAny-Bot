@@ -15,6 +15,7 @@ type server struct {
 	factory                *TaskFactory
 	mediaMetadataExtractor mediaMetadataExtractor
 	logins                 *loginLimiter
+	batchRetryJobs         *batchRetryJobManager
 	startedAt              time.Time
 }
 
@@ -25,6 +26,7 @@ func NewHandler(deps Deps) http.Handler {
 		factory:                NewTaskFactory(deps.Ctx),
 		mediaMetadataExtractor: extractMediaMetadata,
 		logins:                 newLoginLimiter(),
+		batchRetryJobs:         newBatchRetryJobManager(),
 		startedAt:              time.Now(),
 	}
 	go s.sessionCleanup(deps.Ctx)
@@ -88,6 +90,7 @@ func NewHandler(deps Deps) http.Handler {
 	mux.HandleFunc("DELETE /api/v1/tasks/trash", s.clearTrashTasks)
 	mux.HandleFunc("POST /api/v1/tasks", s.createTask)
 	mux.HandleFunc("POST /api/v1/tasks/batch/retry", s.batchRetryTasks)
+	mux.HandleFunc("GET /api/v1/tasks/batch/retry/{job_id}", s.getBatchRetryJob)
 	mux.HandleFunc("POST /api/v1/tasks/batch/delete", s.batchDeleteTasks)
 	mux.HandleFunc("GET /api/v1/tasks/{id}", s.getTask)
 	mux.HandleFunc("GET /api/v1/tasks/{id}/metadata", s.getTaskMetadata)

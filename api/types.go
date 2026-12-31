@@ -172,6 +172,20 @@ type TasksListResponse struct {
 	Total int64              `json:"total"`
 }
 
+type TrashTaskCounts struct {
+	All       int64 `json:"all"`
+	Completed int64 `json:"completed"`
+	Partial   int64 `json:"partial"`
+	Failed    int64 `json:"failed"`
+	Cancelled int64 `json:"cancelled"`
+}
+
+type TrashTasksResponse struct {
+	Tasks  []TaskInfoResponse `json:"tasks"`
+	Total  int64              `json:"total"`
+	Counts TrashTaskCounts    `json:"counts"`
+}
+
 type BatchTaskRequest struct {
 	TaskIDs []string `json:"task_ids"`
 	DryRun  bool     `json:"dry_run,omitempty"`
@@ -192,6 +206,24 @@ type BatchTaskResponse struct {
 	Skipped   int                   `json:"skipped"`
 	Failed    int                   `json:"failed"`
 	Items     []BatchTaskItemResult `json:"items"`
+}
+
+const (
+	BatchRetryJobRunning   = "running"
+	BatchRetryJobCompleted = "completed"
+)
+
+type BatchRetryJobResponse struct {
+	JobID      string                `json:"job_id"`
+	Status     string                `json:"status"`
+	Total      int                   `json:"total"`
+	Processed  int                   `json:"processed"`
+	Succeeded  int                   `json:"succeeded"`
+	Skipped    int                   `json:"skipped"`
+	Failed     int                   `json:"failed"`
+	Items      []BatchTaskItemResult `json:"items"`
+	CreatedAt  time.Time             `json:"created_at"`
+	FinishedAt *time.Time            `json:"finished_at,omitempty"`
 }
 
 type UserStorageFilter struct {

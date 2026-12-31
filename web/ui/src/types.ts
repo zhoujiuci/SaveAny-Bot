@@ -61,6 +61,20 @@ export interface TaskListResponse {
   total: number
 }
 
+export interface TrashTaskCounts {
+  all: number
+  completed: number
+  partial: number
+  failed: number
+  cancelled: number
+}
+
+export interface TrashTasksResponse {
+  tasks: TaskItem[]
+  total: number
+  counts: TrashTaskCounts
+}
+
 export interface BatchTaskRequest {
   task_ids: string[]
   dry_run?: boolean
@@ -81,6 +95,19 @@ export interface BatchTaskResponse {
   skipped: number
   failed: number
   items?: BatchTaskItemResult[]
+}
+
+export interface BatchRetryJobResponse {
+  job_id: string
+  status: 'running' | 'completed'
+  total: number
+  processed: number
+  succeeded: number
+  skipped: number
+  failed: number
+  items?: BatchTaskItemResult[]
+  created_at: string
+  finished_at?: string
 }
 
 export interface CreateTaskRequest {

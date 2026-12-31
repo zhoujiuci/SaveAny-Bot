@@ -181,9 +181,22 @@ func RestoreTaskRecord(ctx context.Context, taskID string) error {
 	return nil
 }
 
+// TrashTaskCounts groups soft-deleted tasks by their original status.
+type TrashTaskCounts struct {
+	All       int64
+	Completed int64
+	Partial   int64
+	Failed    int64
+	Cancelled int64
+}
+
 // ListTrashTaskRecords returns soft-deleted task records, newest deletion first.
-func ListTrashTaskRecords(ctx context.Context, limit, offset int) ([]TaskRecord, int64, error) {
+// status filters by the original task status when non-empty.
+func ListTrashTaskRecords(ctx context.Context, status string, limit, offset int) ([]TaskRecord, int64, error) {
 	query := db.WithContext(ctx).Unscoped().Model(&TaskRecord{}).Where("deleted_at IS NOT NULL")
+	if status != "" {
+		query = query.Where("status = ?", status)
+	}
 	var total int64
 	if err := query.Count(&total).Error; err != nil {
 		return nil, 0, err
@@ -194,6 +207,37 @@ func ListTrashTaskRecords(ctx context.Context, limit, offset int) ([]TaskRecord,
 	var records []TaskRecord
 	err := query.Order("deleted_at DESC, id DESC").Limit(limit).Offset(offset).Find(&records).Error
 	return records, total, err
+}
+
+// CountTrashTaskRecords returns the number of soft-deleted tasks in total and
+// per original status.
+func CountTrashTaskRecords(ctx context.Context) (TrashTaskCounts, error) {
+	var counts TrashTaskCounts
+	var rows []struct {
+		Status string
+		Count  int64
+	}
+	if err := db.WithContext(ctx).Unscoped().Model(&TaskRecord{}).
+		Select("status, COUNT(*) AS count").
+		Where("deleted_at IS NOT NULL").
+		Group("status").
+		Scan(&rows).Error; err != nil {
+		return counts, err
+	}
+	for _, row := range rows {
+		counts.All += row.Count
+		switch row.Status {
+		case taskstatus.Completed.String():
+			counts.Completed = row.Count
+		case taskstatus.Partial.String():
+			counts.Partial = row.Count
+		case taskstatus.Failed.String():
+			counts.Failed = row.Count
+		case taskstatus.Cancelled.String():
+			counts.Cancelled = row.Count
+		}
+	}
+	return counts, nil
 }
 
 // ListAllTrashTaskRecords returns every soft-deleted task record for cleanup.

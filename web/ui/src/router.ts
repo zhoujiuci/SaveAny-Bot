@@ -7,6 +7,7 @@ import LoginView from './views/LoginView.vue'
 import DashboardView from './views/DashboardView.vue'
 import GuideView from './views/GuideView.vue'
 import TasksView from './views/TasksView.vue'
+import TrashView from './views/TrashView.vue'
 import StoragesView from './views/StoragesView.vue'
 import UsersView from './views/UsersView.vue'
 import AutomationView from './views/AutomationView.vue'
@@ -45,6 +46,12 @@ const router = createRouter({
           name: 'tasks',
           component: TasksView,
           meta: { title: 'nav.tasks' },
+        },
+        {
+          path: 'trash',
+          name: 'trash',
+          component: TrashView,
+          meta: { title: 'nav.trash' },
         },
         {
           path: 'storages',

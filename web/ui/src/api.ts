@@ -1,5 +1,6 @@
 import { translate } from './i18n'
 import type {
+  BatchRetryJobResponse,
   BatchTaskRequest,
   BatchTaskResponse,
   BotWorker,
@@ -21,6 +22,7 @@ import type {
   TaskItem,
   TaskListResponse,
   TaskMetadataResponse,
+  TrashTasksResponse,
   TaskTypeInfo,
   TelegramStatus,
   UpdateInfo,
@@ -390,13 +392,22 @@ export const tasksApi = {
     return request<void>(`/tasks/${encodeURIComponent(taskId)}`, { method: 'DELETE' })
   },
   batchRetry(input: BatchTaskRequest) {
-    return request<BatchTaskResponse>('/tasks/batch/retry', { method: 'POST', body: input })
+    return request<BatchRetryJobResponse>('/tasks/batch/retry', { method: 'POST', body: input })
+  },
+  batchRetryPreflight(input: BatchTaskRequest) {
+    return request<BatchTaskResponse>('/tasks/batch/retry', {
+      method: 'POST',
+      body: { ...input, dry_run: true },
+    })
+  },
+  batchRetryStatus(jobId: string) {
+    return request<BatchRetryJobResponse>(`/tasks/batch/retry/${encodeURIComponent(jobId)}`)
   },
   batchDelete(input: BatchTaskRequest) {
     return request<BatchTaskResponse>('/tasks/batch/delete', { method: 'POST', body: input })
   },
-  trash(params: { limit?: number; offset?: number } = {}) {
-    return request<TaskListResponse>(`/tasks/trash${query(params)}`)
+  trash(params: { status?: string; limit?: number; offset?: number } = {}) {
+    return request<TrashTasksResponse>(`/tasks/trash${query(params)}`)
   },
   restore(taskId: string) {
     return request<void>(`/tasks/${encodeURIComponent(taskId)}/restore`, { method: 'POST', body: {} })

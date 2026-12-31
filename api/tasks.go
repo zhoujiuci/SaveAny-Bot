@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/krau/SaveAny-Bot/client/bot"
@@ -13,6 +14,7 @@ import (
 	"github.com/krau/SaveAny-Bot/core"
 	"github.com/krau/SaveAny-Bot/core/retry"
 	"github.com/krau/SaveAny-Bot/database"
+	"github.com/krau/SaveAny-Bot/pkg/enums/taskstatus"
 	"github.com/krau/SaveAny-Bot/pkg/enums/tasktype"
 	"github.com/krau/mygotg/ext"
 	"gorm.io/gorm"
@@ -287,9 +289,26 @@ func (s *server) listTrashTasks(w http.ResponseWriter, r *http.Request) {
 			WriteError(w, http.StatusBadRequest, "invalid_request", "invalid offset")
 			return
 		}
+		if parsed < 0 {
+			WriteError(w, http.StatusBadRequest, "invalid_request", "invalid offset")
+			return
+		}
 		offset = parsed
 	}
-	records, total, err := database.ListTrashTaskRecords(r.Context(), limit, offset)
+	status := strings.TrimSpace(query.Get("status"))
+	if status == "all" {
+		status = ""
+	}
+	if status != "" && !isTrashFilterStatus(status) {
+		WriteError(w, http.StatusBadRequest, "invalid_request", "invalid status")
+		return
+	}
+	records, total, err := database.ListTrashTaskRecords(r.Context(), status, limit, offset)
+	if err != nil {
+		WriteError(w, http.StatusInternalServerError, "internal_error", err.Error())
+		return
+	}
+	counts, err := database.CountTrashTaskRecords(r.Context())
 	if err != nil {
 		WriteError(w, http.StatusInternalServerError, "internal_error", err.Error())
 		return
@@ -298,7 +317,26 @@ func (s *server) listTrashTasks(w http.ResponseWriter, r *http.Request) {
 	for i := range records {
 		tasks = append(tasks, taskResponse(&records[i]))
 	}
-	WriteJSON(w, http.StatusOK, TasksListResponse{Tasks: tasks, Total: total})
+	WriteJSON(w, http.StatusOK, TrashTasksResponse{
+		Tasks: tasks,
+		Total: total,
+		Counts: TrashTaskCounts{
+			All:       counts.All,
+			Completed: counts.Completed,
+			Partial:   counts.Partial,
+			Failed:    counts.Failed,
+			Cancelled: counts.Cancelled,
+		},
+	})
+}
+
+func isTrashFilterStatus(status string) bool {
+	switch taskstatus.Status(status) {
+	case taskstatus.Completed, taskstatus.Partial, taskstatus.Failed, taskstatus.Cancelled:
+		return true
+	default:
+		return false
+	}
 }
 
 func (s *server) restoreTask(w http.ResponseWriter, r *http.Request) {

@@ -8,13 +8,10 @@ import (
 	"strings"
 
 	"github.com/charmbracelet/log"
-	"github.com/krau/SaveAny-Bot/client/bot"
-	userclient "github.com/krau/SaveAny-Bot/client/user"
 	"github.com/krau/SaveAny-Bot/core"
 	"github.com/krau/SaveAny-Bot/core/retry"
 	"github.com/krau/SaveAny-Bot/database"
 	"github.com/krau/SaveAny-Bot/pkg/enums/tasktype"
-	"github.com/krau/mygotg/ext"
 	"gorm.io/gorm"
 )
 
@@ -66,6 +63,10 @@ func appendBatchResult(resp *BatchTaskResponse, item BatchTaskItemResult) {
 
 func batchRetryOutcome(err error) (result, code string) {
 	switch {
+	case errors.Is(err, context.Canceled):
+		return "failed", "cancelled"
+	case errors.Is(err, context.DeadlineExceeded):
+		return "failed", "timeout"
 	case errors.Is(err, retry.ErrTaskActive):
 		return "skipped", "task_active"
 	case errors.Is(err, retry.ErrAlreadyRetrying):
@@ -98,7 +99,6 @@ func (s *server) batchRetryTasks(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
-	extCtxs := []*ext.Context{bot.ExtContext(), userclient.GetCtx()}
 
 	if req.DryRun {
 		matched := 0
@@ -119,36 +119,16 @@ func (s *server) batchRetryTasks(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	resp := BatchTaskResponse{Items: make([]BatchTaskItemResult, 0, len(req.TaskIDs))}
-	for _, taskID := range req.TaskIDs {
-		resp.Matched++
-		record, err := database.GetTaskRecord(ctx, taskID)
-		if err != nil {
-			if errors.Is(err, gorm.ErrRecordNotFound) {
-				appendBatchResult(&resp, BatchTaskItemResult{
-					TaskID: taskID, Result: "failed", Code: "task_not_found", Message: "task not found",
-				})
-			} else {
-				appendBatchResult(&resp, BatchTaskItemResult{
-					TaskID: taskID, Result: "failed", Code: "internal_error", Message: err.Error(),
-				})
-			}
-			continue
+	job, err := s.batchRetryJobs.start(s.deps.Ctx, req.TaskIDs)
+	if err != nil {
+		if errors.Is(err, ErrBatchRetryRunning) {
+			WriteError(w, http.StatusConflict, "batch_retry_running", err.Error())
+			return
 		}
-		newID, count, err := retry.FailedTask(s.deps.Ctx, extCtxs, record.TaskID)
-		if err != nil {
-			result, code := batchRetryOutcome(err)
-			appendBatchResult(&resp, BatchTaskItemResult{
-				TaskID: taskID, Result: result, Code: code, Message: err.Error(),
-			})
-			continue
-		}
-		appendBatchResult(&resp, BatchTaskItemResult{
-			TaskID: taskID, Result: "succeeded", NewTaskID: newID, FileCount: count,
-		})
+		WriteError(w, http.StatusInternalServerError, "internal_error", err.Error())
+		return
 	}
-	log.Infof("batch retry: matched=%d succeeded=%d skipped=%d failed=%d", resp.Matched, resp.Succeeded, resp.Skipped, resp.Failed)
-	WriteJSON(w, http.StatusOK, resp)
+	WriteJSON(w, http.StatusAccepted, job)
 }
 
 func isBatchDeletable(record *database.TaskRecord) bool {
@@ -173,6 +153,9 @@ func (s *server) moveTerminalTaskToTrash(ctx context.Context, record *database.T
 		return item
 	}
 	if err := database.MoveTaskRecordToTrash(ctx, record.TaskID); err != nil {
+		if ctx.Err() != nil {
+			return batchContextFailure(record.TaskID, ctx.Err())
+		}
 		item.Result = "failed"
 		item.Code = "internal_error"
 		item.Message = err.Error()
@@ -213,7 +196,9 @@ func (s *server) batchDeleteTasks(w http.ResponseWriter, r *http.Request) {
 		resp.Matched++
 		record, err := database.GetTaskRecord(ctx, taskID)
 		if err != nil {
-			if errors.Is(err, gorm.ErrRecordNotFound) {
+			if ctx.Err() != nil {
+				appendBatchResult(&resp, batchContextFailure(taskID, ctx.Err()))
+			} else if errors.Is(err, gorm.ErrRecordNotFound) {
 				appendBatchResult(&resp, BatchTaskItemResult{
 					TaskID: taskID, Result: "failed", Code: "task_not_found", Message: "task not found",
 				})

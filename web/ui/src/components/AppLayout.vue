@@ -23,6 +23,7 @@ const navigation = [
       { path: '/', labelKey: 'nav.overview', icon: 'dashboard' },
       { path: '/guide', labelKey: 'nav.guide', icon: 'bookOpen' },
       { path: '/tasks', labelKey: 'nav.tasks', icon: 'tasks' },
+      { path: '/trash', labelKey: 'nav.trash', icon: 'trash' },
     ],
   },
   {

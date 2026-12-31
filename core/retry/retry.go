@@ -37,6 +37,9 @@ var (
 // file references are current. extCtxs are tried in order (bot first, then
 // userbot) to match the client that can see the source chat.
 func FailedTask(ctx context.Context, extCtxs []*ext.Context, taskID string) (string, int, error) {
+	if err := ctx.Err(); err != nil {
+		return "", 0, fmt.Errorf("retry canceled: %w", err)
+	}
 	record, err := database.GetTaskRecord(ctx, taskID)
 	if err != nil {
 		return "", 0, fmt.Errorf("task not found: %w", err)
@@ -83,6 +86,9 @@ func FailedTask(ctx context.Context, extCtxs []*ext.Context, taskID string) (str
 		}
 		msg, clientCtx, err := tgutil.GetMessageByIDFreshAny(candidates, item.SourceChatID, item.SourceMsgID)
 		if err != nil {
+			if ctxErr := ctx.Err(); ctxErr != nil {
+				return "", 0, fmt.Errorf("retry canceled: %w", ctxErr)
+			}
 			return "", 0, fmt.Errorf("%w: %s: %v", ErrSourceUnavailable, item.Name, err)
 		}
 		if taskExt == nil {
