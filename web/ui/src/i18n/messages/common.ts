@@ -60,6 +60,11 @@ export const zhHans = {
     select: '请选择',
     loading: '加载中…',
     dismiss: '关闭通知',
+    toast: {
+      success: '成功',
+      error: '失败',
+      info: '提示',
+    },
     confirmTitle: '确认操作',
     confirm: '确认',
     cancel: '取消',
@@ -216,6 +221,11 @@ export const en = {
     select: 'Select',
     loading: 'Loading…',
     dismiss: 'Dismiss notification',
+    toast: {
+      success: 'Success',
+      error: 'Error',
+      info: 'Info',
+    },
     confirmTitle: 'Confirm action',
     confirm: 'Confirm',
     cancel: 'Cancel',

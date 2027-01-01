@@ -44,16 +44,17 @@
   gap: 6px;
 }
 
+/* Ring spinner adapted from the clean spinner pattern on Uiverse.io galaxy loaders (MIT). */
 .btn-spinner {
   position: absolute;
   top: 50%;
   left: 50%;
-  width: 15px;
-  height: 15px;
-  border: 1.5px solid currentColor;
-  border-right-color: transparent;
+  width: 16px;
+  height: 16px;
+  border: 2px solid color-mix(in srgb, currentColor 25%, transparent);
+  border-top-color: currentColor;
   border-radius: 50%;
-  animation: spin 700ms linear infinite;
+  animation: spin 0.8s linear infinite;
   transform: translate(-50%, -50%);
 }
 
@@ -374,16 +375,60 @@
   min-height: 40px;
   flex-direction: row;
   align-items: center;
-  gap: 9px;
-  padding-top: 18px;
+  gap: 10px;
+  padding-top: 14px;
   cursor: pointer;
 }
 
-.checkbox input {
-  width: 17px;
-  height: 17px;
+/* iOS style toggle switch.
+ * Track + knob structure adapted from Uiverse.io galaxy Toggle-switches/alexruix_unlucky-pug-99 (MIT). */
+.checkbox input[type='checkbox'] {
+  position: relative;
+  width: 51px;
+  height: 31px;
+  min-width: 51px;
+  margin: 0;
   flex: none;
-  accent-color: var(--accent);
+  -webkit-appearance: none;
+  appearance: none;
+  background: var(--switch-off);
+  border: 0;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+  transition: background-color 0.25s var(--ease-sheet);
+}
+
+.checkbox input[type='checkbox']::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 27px;
+  height: 27px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow:
+    0 3px 8px rgba(0, 0, 0, 0.15),
+    0 1px 1px rgba(0, 0, 0, 0.16);
+  transition: transform 0.25s var(--ease-spring);
+}
+
+.checkbox input[type='checkbox']:checked {
+  background: var(--green);
+}
+
+.checkbox input[type='checkbox']:checked::after {
+  transform: translateX(20px);
+}
+
+.checkbox input[type='checkbox']:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.checkbox input[type='checkbox']:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .checkbox span {

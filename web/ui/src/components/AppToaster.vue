@@ -12,9 +12,16 @@ const icons: Record<ToastTone, string> = {
   error: 'alert',
   info: 'file',
 }
+
+const titleKeys: Record<ToastTone, string> = {
+  success: 'common.toast.success',
+  error: 'common.toast.error',
+  info: 'common.toast.info',
+}
 </script>
 
 <template>
+  <!-- Banner layout adapted from Uiverse.io galaxy Notifications/Yaya12085_smooth-seahorse-63 (MIT) -->
   <div class="toast-stack" aria-live="polite" aria-atomic="false">
     <TransitionGroup name="toast">
       <div
@@ -24,10 +31,13 @@ const icons: Record<ToastTone, string> = {
         :class="item.tone"
         :role="item.tone === 'error' ? 'alert' : 'status'"
       >
-        <span class="toast-icon"><AppIcon :name="icons[item.tone]" :size="17" /></span>
-        <p>{{ item.message }}</p>
+        <span class="toast-icon"><AppIcon :name="icons[item.tone]" :size="16" /></span>
+        <div class="toast-copy">
+          <strong class="toast-title">{{ t(titleKeys[item.tone]) }}</strong>
+          <p class="toast-message">{{ item.message }}</p>
+        </div>
         <button class="toast-close" type="button" :aria-label="t('common.dismiss')" @click="toasts.dismiss(item.id)">
-          <AppIcon name="close" :size="15" />
+          <AppIcon name="close" :size="14" />
         </button>
       </div>
     </TransitionGroup>

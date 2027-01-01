@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { nextTick, onMounted, onUnmounted, ref } from 'vue'
 import { translate } from '../i18n'
-import AppIcon from './AppIcon.vue'
 
 withDefaults(
   defineProps<{
@@ -44,26 +43,23 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 </script>
 
 <template>
+  <!-- Layout adapted from Uiverse.io galaxy Cards/jlutrezehue_light-stingray-80 (MIT) -->
   <div class="modal-overlay confirm-overlay" @click.self="emit('cancel')">
     <div
       class="modal confirm-modal"
       role="alertdialog"
       aria-modal="true"
       aria-labelledby="confirm-dialog-title"
+      :aria-describedby="message ? 'confirm-dialog-message' : undefined"
     >
-      <div class="confirm-heading">
-        <span class="confirm-icon" :class="{ danger }">
-          <AppIcon :name="danger ? 'alert' : 'check'" :size="18" />
-        </span>
-        <div>
-          <h3 id="confirm-dialog-title" class="modal-title">{{ title }}</h3>
-          <p class="confirm-message">{{ message }}</p>
-        </div>
+      <div class="confirm-body">
+        <h3 id="confirm-dialog-title" class="confirm-title">{{ title }}</h3>
+        <p v-if="message" id="confirm-dialog-message" class="confirm-message">{{ message }}</p>
       </div>
-      <div class="modal-actions">
+      <div class="confirm-actions">
         <button
           ref="cancelButton"
-          class="btn ghost"
+          class="confirm-action"
           type="button"
           :disabled="busy"
           @click="emit('cancel')"
@@ -71,8 +67,8 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
           {{ cancelText }}
         </button>
         <button
-          class="btn"
-          :class="danger ? 'danger-solid' : 'primary'"
+          class="confirm-action"
+          :class="danger ? 'is-danger' : 'is-default'"
           type="button"
           :disabled="busy"
           @click="emit('confirm')"

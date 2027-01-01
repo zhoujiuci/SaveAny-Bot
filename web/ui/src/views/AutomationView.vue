@@ -574,9 +574,9 @@ async function syncPeers() {
   display: inline-block;
   width: 14px;
   height: 14px;
-  border: 1.5px solid currentColor;
-  border-right-color: transparent;
+  border: 2px solid color-mix(in srgb, currentColor 25%, transparent);
+  border-top-color: currentColor;
   border-radius: 50%;
-  animation: spin 700ms linear infinite;
+  animation: spin 0.8s linear infinite;
 }
 </style>

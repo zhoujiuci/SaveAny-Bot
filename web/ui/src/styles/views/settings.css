@@ -82,26 +82,36 @@
 
 .settings-toggles {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px 24px;
-  padding-top: 18px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  padding-top: 8px;
 }
 
 .settings-toggle {
-  min-height: 24px;
-  padding-top: 0;
-  gap: 8px;
+  min-height: 0;
+  padding: 10px 0;
+  gap: 16px;
+  flex-direction: row-reverse;
+  justify-content: space-between;
+}
+
+.settings-toggle + .settings-toggle {
+  border-top: 0.5px solid var(--line);
 }
 
 .settings-toggle-copy {
   display: flex;
+  min-width: 0;
   flex-direction: column;
   gap: 2px;
+  color: var(--label);
+  font-size: 14px;
+  text-align: left;
 }
 
 .settings-toggle-copy small {
-  color: var(--text-3);
+  color: var(--text-2);
   font-size: 12px;
   font-weight: 400;
   line-height: 1.4;

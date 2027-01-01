@@ -1,42 +1,107 @@
 /* Dialogs */
 
+/* iOS alert style confirm dialog.
+ * Structure adapted from Uiverse.io galaxy Cards/jlutrezehue_light-stingray-80 (MIT). */
+
 .modal-overlay.confirm-overlay {
   z-index: 80;
 }
 
 .confirm-modal {
-  max-width: 380px;
-  border-radius: var(--radius-lg);
+  width: min(320px, 100%);
+  max-width: 320px;
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+  text-align: center;
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: blur(24px) saturate(180%);
+  border: 0.5px solid var(--glass-border);
+  border-radius: 20px;
+  box-shadow:
+    inset 0 1px 0 var(--glass-highlight),
+    var(--shadow);
 }
 
-.confirm-heading {
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .confirm-modal {
+    background: var(--surface);
+  }
+}
+
+.confirm-body {
   display: flex;
-  align-items: flex-start;
-  gap: 14px;
+  flex-direction: column;
+  gap: 4px;
+  padding: 20px 18px 16px;
 }
 
-.confirm-icon {
-  display: grid;
-  width: 36px;
-  height: 36px;
-  flex: none;
-  place-items: center;
-  color: var(--success);
-  background: var(--success-soft);
-  border-radius: 50%;
-}
-
-.confirm-icon.danger {
-  color: var(--danger);
-  background: var(--danger-soft);
+.confirm-title {
+  margin: 0;
+  color: var(--label);
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
 }
 
 .confirm-message {
-  margin: 8px 0 0;
-  color: var(--text-2);
-  font-size: 14px;
-  line-height: 1.65;
+  margin: 0;
+  color: var(--label);
+  font-size: 13px;
+  line-height: 1.45;
   white-space: pre-line;
+}
+
+.confirm-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border-top: 0.5px solid var(--separator);
+}
+
+.confirm-action {
+  min-height: 44px;
+  padding: 0 10px;
+  color: var(--accent-text);
+  background: transparent;
+  border: 0;
+  font-size: 17px;
+  font-weight: 400;
+  line-height: 1.2;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-sheet);
+}
+
+.confirm-action + .confirm-action {
+  border-left: 0.5px solid var(--separator);
+}
+
+.confirm-action.is-default,
+.confirm-action.is-danger {
+  font-weight: 600;
+}
+
+.confirm-action.is-danger {
+  color: var(--danger);
+}
+
+.confirm-action:hover:not(:disabled) {
+  background: var(--fill-2);
+}
+
+.confirm-action:active:not(:disabled) {
+  background: var(--fill);
+}
+
+.confirm-action:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: -3px;
+}
+
+.confirm-action:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
 }
 
 .modal-overlay {
