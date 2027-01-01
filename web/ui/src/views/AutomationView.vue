@@ -536,14 +536,15 @@ async function syncPeers() {
 .form-section + .form-section {
   padding-top: 24px;
   margin-top: 24px;
-  border-top: 1px solid var(--line);
+  border-top: 0.5px solid var(--line);
 }
 
 .form-section-title {
   margin: 0 0 16px;
-  color: var(--text);
-  font-size: 14px;
-  font-weight: 500;
+  color: var(--label);
+  font-size: var(--text-headline);
+  font-weight: 600;
+  letter-spacing: -0.01em;
 }
 
 .form-actions {

@@ -5,11 +5,14 @@
   .storage-card,
   .connection-card,
   .process-panel,
+  .upload-panel,
   .modal,
+  .login-card,
   .toast,
   .select-menu,
   .select-trigger,
   .btn,
+  .pagination-input,
   .field input,
   .field textarea {
     corner-shape: squircle;

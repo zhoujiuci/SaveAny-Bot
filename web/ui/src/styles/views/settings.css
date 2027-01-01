@@ -23,29 +23,28 @@
 .settings-nav button {
   display: flex;
   align-items: center;
-  height: 34px;
+  height: 36px;
   padding: 0 10px;
-  color: var(--text-2);
+  color: var(--label);
   background: transparent;
-  border: 1px solid transparent;
-  border-radius: 7px;
+  border: 0;
+  border-radius: 8px;
   font-size: 14px;
+  font-weight: 500;
   text-align: left;
   transition:
-    color 140ms var(--ease),
-    background-color 140ms var(--ease),
-    border-color 140ms var(--ease);
+    color var(--dur-fast) var(--ease-sheet),
+    background-color var(--dur-fast) var(--ease-sheet);
 }
 
 .settings-nav button:hover {
-  color: var(--text);
-  background: var(--surface-muted);
+  color: var(--label);
+  background: var(--fill-2);
 }
 
 .settings-nav button.active {
-  color: var(--accent-strong);
+  color: var(--accent-text);
   background: var(--accent-soft);
-  border-color: transparent;
   font-weight: 600;
 }
 
@@ -61,15 +60,16 @@
 }
 
 .settings-group-head {
-  padding-bottom: 16px;
-  margin-bottom: 20px;
-  border-bottom: 1px solid var(--line);
+  padding-bottom: 14px;
+  margin-bottom: 18px;
+  border-bottom: 0.5px solid var(--line);
 }
 
 .settings-group-head h2 {
-  color: var(--text);
-  font-size: 16px;
-  font-weight: 500;
+  color: var(--label);
+  font-size: var(--text-headline);
+  font-weight: 600;
+  letter-spacing: -0.015em;
 }
 
 .settings-fields {
@@ -107,18 +107,12 @@
   line-height: 1.4;
 }
 
-html[data-theme='dark'] .btn.primary:disabled:not(.is-loading) {
-  color: var(--text-3);
-  background: var(--surface-muted);
-  border-color: var(--line);
-}
-
 .settings-actions {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
-  padding-top: 18px;
-  margin-top: 28px;
-  border-top: 1px solid var(--line);
+  padding-top: 16px;
+  margin-top: 24px;
+  border-top: 0.5px solid var(--line);
 }
 

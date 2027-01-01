@@ -5,7 +5,8 @@
 }
 
 .confirm-modal {
-  max-width: 420px;
+  max-width: 380px;
+  border-radius: var(--radius-lg);
 }
 
 .confirm-heading {
@@ -16,13 +17,13 @@
 
 .confirm-icon {
   display: grid;
-  width: 38px;
-  height: 38px;
+  width: 36px;
+  height: 36px;
   flex: none;
   place-items: center;
   color: var(--success);
   background: var(--success-soft);
-  border-radius: 11px;
+  border-radius: 50%;
 }
 
 .confirm-icon.danger {
@@ -47,7 +48,8 @@
   justify-content: center;
   padding: 24px;
   background: var(--overlay);
-  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(8px) saturate(140%);
+  backdrop-filter: blur(8px) saturate(140%);
 }
 
 .modal {
@@ -58,11 +60,17 @@
   flex-direction: column;
   gap: 18px;
   overflow-y: auto;
-  padding: 26px;
+  padding: 24px;
   background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 18px;
+  border: 0.5px solid var(--line);
+  border-radius: var(--radius-lg);
   box-shadow: var(--shadow);
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .modal-overlay {
+    background: var(--overlay);
+  }
 }
 
 .modal.wide {
@@ -80,7 +88,7 @@
 }
 
 .modal-enter-active .modal {
-  animation: modal-in var(--duration-fast) var(--ease-smooth-out) backwards;
+  animation: modal-in var(--duration-medium) var(--ease-spring) backwards;
 }
 
 .modal-leave-active {
@@ -94,13 +102,11 @@
 @keyframes modal-in {
   from {
     opacity: 0;
-    transform: translateY(var(--distance-base)) scale(var(--scale-large));
-    filter: blur(var(--blur-small));
+    transform: translateY(12px) scale(var(--scale-large));
   }
   to {
     opacity: 1;
     transform: none;
-    filter: blur(0);
   }
 }
 
@@ -108,12 +114,10 @@
   from {
     opacity: 1;
     transform: none;
-    filter: blur(0);
   }
   to {
     opacity: 0;
-    transform: translateY(4px) scale(0.98);
-    filter: blur(1px);
+    transform: translateY(6px) scale(0.98);
   }
 }
 
@@ -177,7 +181,7 @@
   flex: none;
   padding-top: 14px;
   margin-top: 0;
-  border-top: 1px solid var(--line);
+  border-top: 0.5px solid var(--line);
 }
 
 .modal-actions {

@@ -7,8 +7,8 @@ export const THEME_STORAGE_KEY = 'saveany-theme'
 
 const systemMedia = window.matchMedia('(prefers-color-scheme: dark)')
 const themeColors: Record<ResolvedTheme, string> = {
-  light: '#f3f5fb',
-  dark: '#090f1d',
+  light: '#f2f2f7',
+  dark: '#000000',
 }
 
 let systemListenerAttached = false

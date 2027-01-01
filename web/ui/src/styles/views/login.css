@@ -10,11 +10,11 @@
   gap: 18px;
   overflow: hidden;
   padding: 32px;
-  color: var(--ink-text);
+  color: #fff;
   background:
-    radial-gradient(640px 420px at 18% 10%, rgba(79, 110, 247, 0.3), transparent 70%),
-    radial-gradient(520px 380px at 86% 92%, rgba(59, 130, 246, 0.18), transparent 72%),
-    linear-gradient(155deg, var(--sidebar) 0%, var(--sidebar-2) 100%);
+    radial-gradient(640px 420px at 18% 10%, rgba(255, 255, 255, 0.22), transparent 70%),
+    radial-gradient(520px 380px at 86% 92%, rgba(10, 132, 255, 0.45), transparent 72%),
+    linear-gradient(160deg, #0a84ff 0%, #0040a8 100%);
 }
 
 .login-preferences {
@@ -31,7 +31,7 @@
   inset: 0;
   width: 100%;
   height: 100%;
-  color: rgba(160, 184, 255, 0.1);
+  color: rgba(255, 255, 255, 0.16);
   pointer-events: none;
 }
 
@@ -61,10 +61,10 @@
   padding: 32px;
   color: var(--text);
   background: var(--surface);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 20px;
-  box-shadow: 0 34px 90px rgba(2, 6, 20, 0.42);
-  animation: login-card-in var(--duration-slow) var(--ease-smooth-out) backwards;
+  border: 0.5px solid rgba(255, 255, 255, 0.3);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 30px 80px rgba(0, 24, 64, 0.4);
+  animation: login-card-in var(--duration-slow) var(--ease-sheet) backwards;
 }
 
 .login-brand,
@@ -131,27 +131,26 @@
   align-items: center;
   gap: 10px;
   color: var(--text);
-  font-size: 17px;
+  font-size: var(--text-headline);
   font-weight: 650;
 }
 
 .login-brand-mark {
   color: #fff;
-  background: var(--primary-gradient);
+  background: var(--accent-fill);
   border-color: transparent;
-  box-shadow: 0 8px 20px rgba(var(--accent-rgb), 0.28);
 }
 
 .login-heading {
-  margin-top: 34px;
+  margin-top: 30px;
 }
 
 .login-heading h1 {
   color: var(--text);
-  font-size: 30px;
-  font-weight: 650;
-  letter-spacing: -0.035em;
-  line-height: 1.12;
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
 }
 
 .login-form {
@@ -163,7 +162,7 @@
 
 .login-form .btn {
   width: 100%;
-  height: 42px;
+  height: 44px;
 }
 
 .login-form .field input[aria-invalid='true'] {
@@ -176,18 +175,18 @@
 }
 
 .login-help {
-  padding-top: 18px;
-  margin: 24px 0 0;
+  padding-top: 16px;
+  margin: 22px 0 0;
   color: var(--text-3);
-  border-top: 1px solid var(--line);
+  border-top: 0.5px solid var(--line);
   font-size: 12px;
   line-height: 1.65;
 }
 
 .login-help code {
-  padding: 1px 4px;
+  padding: 1px 5px;
   color: var(--text-2);
-  background: var(--surface-muted);
-  border-radius: 4px;
+  background: var(--fill-2);
+  border-radius: 6px;
 }
 
