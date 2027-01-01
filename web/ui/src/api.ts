@@ -366,7 +366,7 @@ export const workersApi = {
 }
 
 export const tasksApi = {
-  list(params: { status?: string; type?: string; limit?: number; offset?: number }) {
+  list(params: { status?: string; type?: string; reason?: string; limit?: number; offset?: number }) {
     return request<TaskListResponse>(`/tasks${query(params)}`)
   },
   get(taskId: string) {

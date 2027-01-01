@@ -57,6 +57,10 @@ func (s *server) listTasks(w http.ResponseWriter, r *http.Request) {
 			WriteError(w, http.StatusBadRequest, "invalid_request", "invalid limit")
 			return
 		}
+		if parsed < 0 {
+			WriteError(w, http.StatusBadRequest, "invalid_request", "invalid limit")
+			return
+		}
 		limit = parsed
 	}
 	offset := 0
@@ -66,11 +70,21 @@ func (s *server) listTasks(w http.ResponseWriter, r *http.Request) {
 			WriteError(w, http.StatusBadRequest, "invalid_request", "invalid offset")
 			return
 		}
+		if parsed < 0 {
+			WriteError(w, http.StatusBadRequest, "invalid_request", "invalid offset")
+			return
+		}
 		offset = parsed
+	}
+	reason := strings.TrimSpace(query.Get("reason"))
+	if reason != "" && !database.IsValidFailReason(reason) {
+		WriteError(w, http.StatusBadRequest, "invalid_request", "invalid reason")
+		return
 	}
 	records, total, err := database.ListTaskRecords(r.Context(), database.TaskFilter{
 		Status: query.Get("status"),
 		Type:   query.Get("type"),
+		Reason: reason,
 		Limit:  limit,
 		Offset: offset,
 	})
@@ -82,6 +96,11 @@ func (s *server) listTasks(w http.ResponseWriter, r *http.Request) {
 	taskIDs := make([]string, 0, len(records))
 	for i := range records {
 		taskIDs = append(taskIDs, records[i].TaskID)
+	}
+	itemCounts, err := database.CountTaskItems(r.Context(), taskIDs)
+	if err != nil {
+		WriteError(w, http.StatusInternalServerError, "internal_error", err.Error())
+		return
 	}
 	failedItems, err := database.ListFailedTaskItems(r.Context(), taskIDs, 5)
 	if err != nil {
@@ -103,6 +122,7 @@ func (s *server) listTasks(w http.ResponseWriter, r *http.Request) {
 		resp.FailedItems = taskItemResponses(failedItems[records[i].TaskID], nil)
 		resp.FailedCount = failedCounts[records[i].TaskID]
 		resp.MetadataAvailable = metadataCounts[records[i].TaskID] > 0
+		resp.FailReason = database.ClassifyFailureReason(records[i].Status, records[i].Error, itemCounts[records[i].TaskID] > 0)
 		tasks = append(tasks, resp)
 	}
 	WriteJSON(w, http.StatusOK, TasksListResponse{Tasks: tasks, Total: total, GlobalPaused: core.IsGlobalPaused()})
@@ -120,6 +140,7 @@ func (s *server) getTask(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, http.StatusInternalServerError, "internal_error", err.Error())
 		return
 	}
+	resp.FailReason = database.ClassifyFailureReason(record.Status, record.Error, len(items) > 0)
 	metadataRecords, err := database.ListTaskItemMetadata(r.Context(), record.TaskID)
 	if err != nil {
 		WriteError(w, http.StatusInternalServerError, "internal_error", err.Error())
@@ -318,8 +339,19 @@ func (s *server) listTrashTasks(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	tasks := make([]TaskInfoResponse, 0, len(records))
+	trashIDs := make([]string, 0, len(records))
 	for i := range records {
-		tasks = append(tasks, taskResponse(&records[i]))
+		trashIDs = append(trashIDs, records[i].TaskID)
+	}
+	itemCounts, err := database.CountTaskItems(r.Context(), trashIDs)
+	if err != nil {
+		WriteError(w, http.StatusInternalServerError, "internal_error", err.Error())
+		return
+	}
+	for i := range records {
+		resp := taskResponse(&records[i])
+		resp.FailReason = database.ClassifyFailureReason(records[i].Status, records[i].Error, itemCounts[records[i].TaskID] > 0)
+		tasks = append(tasks, resp)
 	}
 	WriteJSON(w, http.StatusOK, TrashTasksResponse{
 		Tasks: tasks,

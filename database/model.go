@@ -131,6 +131,7 @@ type WebSession struct {
 type TaskFilter struct {
 	Status string
 	Type   string
+	Reason string
 	Limit  int
 	Offset int
 }

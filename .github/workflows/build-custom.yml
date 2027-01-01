@@ -32,6 +32,16 @@ jobs:
         run: |
           echo "short_sha=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
           echo "build_time=$(date -u +'%Y-%m-%dT%H:%M:%SZ')" >> "$GITHUB_OUTPUT"
+          version="$(tr -d ' \t\r\n' < VERSION)"
+          if [ -z "$version" ]; then
+            echo "::error::VERSION 文件为空，请填写版本号（如 1.2.0-fork.1）" >&2
+            exit 1
+          fi
+          if ! printf '%s' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$'; then
+            echo "::error::VERSION 不是合法 semver（不能带 v 前缀）: $version" >&2
+            exit 1
+          fi
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
 
       - name: Login to GHCR
         uses: docker/login-action@v4
@@ -51,6 +61,6 @@ jobs:
             ghcr.io/zhoujiuci/saveany-bot:latest
             ghcr.io/zhoujiuci/saveany-bot:sha-${{ steps.meta.outputs.short_sha }}
           build-args: |
-            VERSION=1.1.3-fork.${{ steps.meta.outputs.short_sha }}
+            VERSION=${{ steps.meta.outputs.version }}
             GitCommit=${{ steps.meta.outputs.short_sha }}
             BuildTime=${{ steps.meta.outputs.build_time }}

@@ -65,6 +65,22 @@ function canRetry(task: TaskItem): boolean {
   return task.type === 'tgfiles' && (task.status === 'failed' || task.status === 'partial')
 }
 
+function failReasonLabel(reason?: string): string {
+  if (!reason) return ''
+  const key = `tasks.failReasons.${reason}.label`
+  const label = t(key)
+  return label === key ? reason : label
+}
+
+function failReasonHint(reason?: string): string {
+  if (reason !== 'no_items') return ''
+  return t('tasks.failReasons.no_items.hint')
+}
+
+function isRetryBlocked(task: TaskItem): boolean {
+  return task.fail_reason === 'no_items'
+}
+
 function isActive(status: string): boolean {
   return status === 'queued' || status === 'running' || status === 'paused'
 }
@@ -140,6 +156,14 @@ function progressText(task: TaskItem): string {
               <span v-if="taskDisplayTitle(task) !== taskTypeLabel(task.type)">{{ taskTypeLabel(task.type) }}</span>
               <span class="mono">{{ task.task_id }}</span>
             </div>
+            <div v-if="task.fail_reason" class="fail-reason">
+              <span class="fail-reason-badge" :class="`reason-${task.fail_reason}`">
+                {{ failReasonLabel(task.fail_reason) }}
+              </span>
+              <span v-if="failReasonHint(task.fail_reason)" class="fail-reason-hint">
+                {{ failReasonHint(task.fail_reason) }}
+              </span>
+            </div>
             <div v-if="task.error" class="field-error">{{ task.error }}</div>
             <div v-if="task.failed_items?.length" class="task-failed">
               <div class="task-failed-title">{{ t('tasks.failedFiles') }} ({{ task.failed_count ?? task.failed_items.length }})</div>
@@ -203,7 +227,8 @@ function progressText(task: TaskItem): string {
                 v-if="canRetry(task)"
                 class="btn small"
                 type="button"
-                :disabled="busyId === task.task_id"
+                :disabled="busyId === task.task_id || isRetryBlocked(task)"
+                :title="isRetryBlocked(task) ? failReasonHint(task.fail_reason) : undefined"
                 @click="emit('retry', task.task_id)"
               >
                 <AppIcon name="refresh" :size="14" />
@@ -283,6 +308,14 @@ function progressText(task: TaskItem): string {
         {{ task.storage_name || t('tasks.table.noStorage') }}
         <span class="task-path">{{ task.path || t('tasks.table.rootPath') }}</span>
       </div>
+      <div v-if="task.fail_reason" class="fail-reason">
+        <span class="fail-reason-badge" :class="`reason-${task.fail_reason}`">
+          {{ failReasonLabel(task.fail_reason) }}
+        </span>
+        <span v-if="failReasonHint(task.fail_reason)" class="fail-reason-hint">
+          {{ failReasonHint(task.fail_reason) }}
+        </span>
+      </div>
       <div v-if="task.error" class="field-error">{{ task.error }}</div>
       <div v-if="task.failed_items?.length" class="task-failed">
         <div class="task-failed-title">{{ t('tasks.failedFiles') }} ({{ task.failed_count ?? task.failed_items.length }})</div>
@@ -336,7 +369,8 @@ function progressText(task: TaskItem): string {
             v-if="canRetry(task)"
             class="btn small"
             type="button"
-            :disabled="busyId === task.task_id"
+            :disabled="busyId === task.task_id || isRetryBlocked(task)"
+            :title="isRetryBlocked(task) ? failReasonHint(task.fail_reason) : undefined"
             @click="emit('retry', task.task_id)"
           >
             <AppIcon name="refresh" :size="14" />

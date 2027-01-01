@@ -171,3 +171,25 @@ export function taskTypeLabel(type: string): string {
   const key = taskTypeKeys[type]
   return key ? t(key) : type
 }
+
+const MAX_PAGE_SIZE = 1000
+
+export function readStoredPageSize(key: string, fallback: number): number {
+  try {
+    const raw = window.localStorage.getItem(key)
+    if (!raw) return fallback
+    const value = Number(raw)
+    if (!Number.isInteger(value) || value < 1 || value > MAX_PAGE_SIZE) return fallback
+    return value
+  } catch {
+    return fallback
+  }
+}
+
+export function storePageSize(key: string, value: number) {
+  try {
+    window.localStorage.setItem(key, String(value))
+  } catch {
+    // Ignore storage errors (private mode, quota, etc.).
+  }
+}

@@ -7,12 +7,14 @@ import AppIcon from '../components/AppIcon.vue'
 import LoadingButton from '../components/LoadingButton.vue'
 import PageHeader from '../components/PageHeader.vue'
 import PageLoading from '../components/PageLoading.vue'
+import PaginationBar from '../components/PaginationBar.vue'
 import TaskForm from '../components/TaskForm.vue'
 import TaskMetadataModal from '../components/TaskMetadataModal.vue'
 import TaskTable from '../components/TaskTable.vue'
 import { useModalHeightTransition } from '../composables/useModalHeightTransition'
 import { useConfirmStore } from '../stores/confirm'
 import { useToastStore } from '../stores/toasts'
+import { readStoredPageSize, storePageSize } from '../utils'
 import type {
   BatchRetryJobResponse,
   BatchTaskItemResult,
@@ -32,8 +34,13 @@ const router = useRouter()
 const tasks = ref<TaskItem[]>([])
 const storages = ref<StorageRecord[]>([])
 const total = ref(0)
+const PAGE_SIZE_STORAGE_KEY = 'saveany.tasks.pageSize'
+const page = ref(1)
+const pageSize = ref(readStoredPageSize(PAGE_SIZE_STORAGE_KEY, 20))
+let loadSeq = 0
 const statusFilter = ref('')
 const typeFilter = ref('')
+const failReasonFilter = ref('')
 const busyId = ref('')
 const globalPaused = ref(false)
 const globalBusy = ref(false)
@@ -88,31 +95,94 @@ const typeOptions = computed(() => [
   { value: 'transfer', label: t('tasks.types.transfer') },
   { value: 'upload', label: t('tasks.types.upload') },
 ])
+const showFailReasonFilter = computed(
+  () => statusFilter.value === 'failed' || statusFilter.value === 'partial',
+)
+const failReasonOptions = computed(() => [
+  { value: '', label: t('tasks.filters.allReasons') },
+  { value: 'no_items', label: t('tasks.failReasons.no_items.label') },
+  { value: 'path_exists', label: t('tasks.failReasons.path_exists.label') },
+  { value: 'interrupted', label: t('tasks.failReasons.interrupted.label') },
+  { value: 'other', label: t('tasks.failReasons.other.label') },
+])
+
+function maxPage(): number {
+  return Math.max(1, Math.ceil(total.value / pageSize.value))
+}
 
 function chooseStatus(value: string) {
-  if (statusFilter.value === value) return
+  if (statusFilter.value === value && page.value === 1) return
   statusFilter.value = value
+  failReasonFilter.value = ''
+  page.value = 1
+  selectedIds.value = []
   void load()
 }
 
 function chooseType(value: string) {
-  if (typeFilter.value === value) return
+  if (typeFilter.value === value && page.value === 1) return
   typeFilter.value = value
+  page.value = 1
+  selectedIds.value = []
   void load()
 }
 
+function chooseFailReason(value: string) {
+  if (failReasonFilter.value === value && page.value === 1) return
+  failReasonFilter.value = value
+  page.value = 1
+  selectedIds.value = []
+  void load()
+}
+
+function goPage(next: number) {
+  const pages = maxPage()
+  if (next < 1 || next > pages || next === page.value) return
+  page.value = next
+  selectedIds.value = []
+  void load()
+}
+
+function changePageSize(size: number) {
+  if (size === pageSize.value) return
+  pageSize.value = size
+  page.value = 1
+  selectedIds.value = []
+  storePageSize(PAGE_SIZE_STORAGE_KEY, size)
+  if (loaded.value) void load()
+}
+
 async function load() {
+  const seq = ++loadSeq
   try {
-    const data = await tasksApi.list({ status: statusFilter.value, type: typeFilter.value, limit: 100 })
+    const data = await tasksApi.list({
+      status: statusFilter.value,
+      type: typeFilter.value,
+      reason: showFailReasonFilter.value ? failReasonFilter.value : '',
+      limit: pageSize.value,
+      offset: (page.value - 1) * pageSize.value,
+    })
+    if (seq !== loadSeq) return
     tasks.value = data.tasks ?? []
     total.value = data.total ?? 0
     globalPaused.value = data.global_paused ?? false
+    const pages = maxPage()
+    if (page.value > pages) {
+      page.value = pages
+      selectedIds.value = []
+      void load()
+      return
+    }
     const visible = new Set(tasks.value.map((task) => task.task_id))
     selectedIds.value = selectedIds.value.filter((id) => visible.has(id))
   } catch (err) {
-    toast.push(errorMessage(err), 'error', 6000)
+    if (seq === loadSeq) {
+      toast.push(errorMessage(err), 'error', 6000)
+    }
   } finally {
-    loaded.value = true
+    if (seq === loadSeq) {
+      loaded.value = true
+    }
   }
 }
 
@@ -643,6 +713,22 @@ function clearSelection() {
           </button>
         </div>
       </div>
+      <div v-if="showFailReasonFilter" class="filter-row">
+        <span class="filter-label wide">{{ t('tasks.filters.reason') }}</span>
+        <div class="filter-options">
+          <button
+            v-for="opt in failReasonOptions"
+            :key="`reason-${opt.value}`"
+            class="filter-chip"
+            :class="{ active: failReasonFilter === opt.value }"
+            type="button"
+            :aria-pressed="failReasonFilter === opt.value"
+            @click="chooseFailReason(opt.value)"
+          >
+            {{ opt.label }}
+          </button>
+        </div>
+      </div>
     </section>
 
     <div v-if="globalPaused" class="pause-banner" role="status">
@@ -696,6 +782,14 @@ function clearSelection() {
       @metadata="openMetadata"
       @remove="remove"
       @retry="retry"
+    />
+    <PaginationBar
+      v-if="loaded"
+      :total="total"
+      :page="page"
+      :page-size="pageSize"
+      @update:page="goPage"
+      @update:page-size="changePageSize"
     />
 
     <Teleport to="body">

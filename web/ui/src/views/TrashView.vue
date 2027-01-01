@@ -6,15 +6,16 @@ import { errorMessage, tasksApi } from '../api'
 import { useConfirmStore } from '../stores/confirm'
 import { useToastStore } from '../stores/toasts'
 import type { TaskItem, TrashTaskCounts } from '../types'
-import { formatDateTime, taskDisplayTitle, taskStatusLabel, taskStatusTone, taskTypeLabel } from '../utils'
+import { formatDateTime, readStoredPageSize, storePageSize, taskDisplayTitle, taskStatusLabel, taskStatusTone, taskTypeLabel } from '../utils'
 import AppIcon from '../components/AppIcon.vue'
 import LoadingButton from '../components/LoadingButton.vue'
 import PageHeader from '../components/PageHeader.vue'
 import PageLoading from '../components/PageLoading.vue'
+import PaginationBar from '../components/PaginationBar.vue'
 
 type TrashStatus = '' | 'completed' | 'partial' | 'failed' | 'cancelled'
 
-const PAGE_SIZE = 20
+const PAGE_SIZE_STORAGE_KEY = 'saveany.trash.pageSize'
 
 const { t } = useI18n()
 const toast = useToastStore()
@@ -25,13 +26,14 @@ const total = ref(0)
 const counts = ref<TrashTaskCounts>({ all: 0, completed: 0, partial: 0, failed: 0, cancelled: 0 })
 const statusFilter = ref<TrashStatus>('')
 const page = ref(1)
+const pageSize = ref(readStoredPageSize(PAGE_SIZE_STORAGE_KEY, 20))
 const loading = ref(false)
 const loaded = ref(false)
 const busyKey = ref('')
 const clearing = ref(false)
 let requestSeq = 0
 
-const pages = computed(() => Math.max(1, Math.ceil(total.value / PAGE_SIZE)))
+const pages = computed(() => Math.max(1, Math.ceil(total.value / pageSize.value)))
 
 const tabs = computed(() => {
   const items: { value: TrashStatus; label: string; count: number }[] = [
@@ -54,13 +56,19 @@ async function load() {
   try {
     const data = await tasksApi.trash({
       status: statusFilter.value || undefined,
-      limit: PAGE_SIZE,
-      offset: (page.value - 1) * PAGE_SIZE,
+      limit: pageSize.value,
+      offset: (page.value - 1) * pageSize.value,
     })
     if (seq !== requestSeq) return
     tasks.value = data.tasks ?? []
     total.value = data.total ?? 0
     counts.value = data.counts ?? { all: 0, completed: 0, partial: 0, failed: 0, cancelled: 0 }
+    const maxPage = Math.max(1, Math.ceil(total.value / pageSize.value))
+    if (page.value > maxPage) {
+      page.value = maxPage
+      void load()
+      return
+    }
   } catch (err) {
     if (seq === requestSeq) {
       toast.push(errorMessage(err), 'error', 6000)
@@ -74,7 +82,7 @@ async function load() {
 }
 
 function chooseStatus(value: TrashStatus) {
-  if (statusFilter.value === value) return
+  if (statusFilter.value === value && page.value === 1) return
   statusFilter.value = value
   page.value = 1
   void load()
@@ -86,10 +94,19 @@ function goPage(next: number) {
   void load()
 }
 
-function afterRemoval() {
-  if (tasks.value.length <= 1 && page.value > 1) {
-    page.value -= 1
-  }
+function changePageSize(size: number) {
+  if (size === pageSize.value) return
+  pageSize.value = size
+  page.value = 1
+  storePageSize(PAGE_SIZE_STORAGE_KEY, size)
+  if (loaded.value) void load()
+}
+
+function failReasonLabel(reason?: string): string {
+  if (!reason) return ''
+  const key = `tasks.failReasons.${reason}.label`
+  const label = t(key)
+  return label === key ? reason : label
 }
 
 async function restore(taskId: string) {
@@ -104,7 +121,6 @@ async function restore(taskId: string) {
   try {
     await tasksApi.restore(taskId)
     toast.push(t('tasks.trash.restored'), 'success')
-    afterRemoval()
     await load()
   } catch (err) {
     toast.push(errorMessage(err), 'error', 6000)
@@ -126,7 +142,6 @@ async function deleteForever(taskId: string) {
   try {
     await tasksApi.deletePermanent(taskId)
     toast.push(t('tasks.trash.deleted'), 'success')
-    afterRemoval()
     await load()
   } catch (err) {
     toast.push(errorMessage(err), 'error', 6000)
@@ -237,6 +252,11 @@ onMounted(() => {
               <td>
                 <div class="trash-task-title">{{ taskDisplayTitle(task) }}</div>
                 <div class="trash-task-id mono">{{ task.task_id }}</div>
+                <div v-if="task.fail_reason" class="fail-reason">
+                  <span class="fail-reason-badge" :class="`reason-${task.fail_reason}`">
+                    {{ failReasonLabel(task.fail_reason) }}
+                  </span>
+                </div>
               </td>
               <td>
                 <span class="badge status" :class="taskStatusTone(task.status)">
@@ -278,17 +298,14 @@ onMounted(() => {
         </table>
       </div>
 
-      <div v-if="total > 0" class="trash-pagination">
-        <span class="trash-page-info">{{ t('tasks.trash.pageInfo', { page, pages }) }}</span>
-        <div class="trash-page-actions">
-          <button class="btn small ghost" type="button" :disabled="page <= 1 || loading" @click="goPage(page - 1)">
-            {{ t('tasks.trash.prevPage') }}
-          </button>
-          <button class="btn small ghost" type="button" :disabled="page >= pages || loading" @click="goPage(page + 1)">
-            {{ t('tasks.trash.nextPage') }}
-          </button>
-        </div>
-      </div>
+      <PaginationBar
+        :total="total"
+        :page="page"
+        :page-size="pageSize"
+        :loading="loading"
+        @update:page="goPage"
+        @update:page-size="changePageSize"
+      />
     </template>
   </div>
 </template>

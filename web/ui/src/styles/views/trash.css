@@ -81,26 +81,6 @@
   flex-wrap: nowrap;
 }
 
-.trash-pagination {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 10px;
-  padding: 2px 2px 0;
-}
-
-.trash-page-info {
-  color: var(--text-3);
-  font-size: 12px;
-}
-
-.trash-page-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
 @media (max-width: 640px) {
   .trash-actions {
     flex-wrap: wrap;

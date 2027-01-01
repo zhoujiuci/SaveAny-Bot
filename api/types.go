@@ -140,6 +140,7 @@ type TaskInfoResponse struct {
 	FailedItems       []TaskItemResponse `json:"failed_items,omitempty"`
 	FailedCount       int                `json:"failed_count,omitempty"`
 	MetadataAvailable bool               `json:"metadata_available,omitempty"`
+	FailReason        string             `json:"fail_reason,omitempty"`
 }
 
 type TaskItemResponse struct {

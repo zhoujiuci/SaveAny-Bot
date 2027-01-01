@@ -54,6 +54,7 @@ export interface TaskItem {
   failed_items?: TaskFileItem[]
   failed_count?: number
   metadata_available?: boolean
+  fail_reason?: string
 }
 
 export interface TaskListResponse {

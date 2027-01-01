@@ -51,6 +51,9 @@ func GetTaskRecord(ctx context.Context, taskID string) (*TaskRecord, error) {
 	return &record, nil
 }
 
+// MaxTaskListLimit caps page sizes for task listings (tasks and trash).
+const MaxTaskListLimit = 1000
+
 func ListTaskRecords(ctx context.Context, filter TaskFilter) ([]TaskRecord, int64, error) {
 	query := db.WithContext(ctx).Model(&TaskRecord{})
 	if filter.Status != "" {
@@ -59,16 +62,26 @@ func ListTaskRecords(ctx context.Context, filter TaskFilter) ([]TaskRecord, int6
 	if filter.Type != "" {
 		query = query.Where("type = ?", filter.Type)
 	}
+	if filter.Reason != "" {
+		query = applyFailureReasonFilter(query, filter.Reason)
+	}
 	var total int64
 	if err := query.Count(&total).Error; err != nil {
 		return nil, 0, err
 	}
 	limit := filter.Limit
-	if limit <= 0 || limit > 200 {
+	if limit <= 0 {
 		limit = 50
 	}
+	if limit > MaxTaskListLimit {
+		limit = MaxTaskListLimit
+	}
+	offset := filter.Offset
+	if offset < 0 {
+		offset = 0
+	}
 	var records []TaskRecord
-	err := query.Order("created_at DESC").Limit(limit).Offset(filter.Offset).Find(&records).Error
+	err := query.Order("created_at DESC, id DESC").Limit(limit).Offset(offset).Find(&records).Error
 	return records, total, err
 }
 
@@ -201,8 +214,14 @@ func ListTrashTaskRecords(ctx context.Context, status string, limit, offset int)
 	if err := query.Count(&total).Error; err != nil {
 		return nil, 0, err
 	}
-	if limit <= 0 || limit > 200 {
+	if limit <= 0 {
 		limit = 100
+	}
+	if limit > MaxTaskListLimit {
+		limit = MaxTaskListLimit
+	}
+	if offset < 0 {
+		offset = 0
 	}
 	var records []TaskRecord
 	err := query.Order("deleted_at DESC, id DESC").Limit(limit).Offset(offset).Find(&records).Error
@@ -332,6 +351,31 @@ func replaceTaskItems(tx *gorm.DB, taskID string, items []TaskItemRecord) error 
 		items[i].TaskID = taskID
 	}
 	return tx.CreateInBatches(items, 100).Error
+}
+
+// CountTaskItems returns the total number of persisted task_items rows per
+// task. Tasks without any rows are absent from the map.
+func CountTaskItems(ctx context.Context, taskIDs []string) (map[string]int, error) {
+	counts := make(map[string]int, len(taskIDs))
+	if len(taskIDs) == 0 {
+		return counts, nil
+	}
+	var rows []struct {
+		TaskID string
+		Count  int
+	}
+	err := db.WithContext(ctx).Model(&TaskItemRecord{}).
+		Select("task_id, COUNT(*) AS count").
+		Where("task_id IN ?", taskIDs).
+		Group("task_id").
+		Scan(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+	for _, row := range rows {
+		counts[row.TaskID] = row.Count
+	}
+	return counts, nil
 }
 
 func CountFailedTaskItems(ctx context.Context, taskIDs []string) (map[string]int, error) {
