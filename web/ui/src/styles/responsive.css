@@ -32,6 +32,37 @@
     transform: translateX(0);
   }
 
+  .nav {
+    padding: 14px 10px 20px;
+  }
+
+  .nav-track {
+    min-height: 0;
+    flex: 0 0 auto;
+    gap: 18px;
+    padding: 0;
+  }
+
+  .nav-bg {
+    display: none;
+  }
+
+  .nav-label {
+    padding: 0 10px;
+  }
+
+  .nav a {
+    width: auto;
+    padding: 0 10px;
+    border-radius: 8px;
+  }
+
+  .nav a.is-active,
+  .nav a.is-active:hover {
+    background: var(--accent-soft);
+    border-radius: 8px;
+  }
+
   .sidebar-close {
     display: inline-flex;
   }

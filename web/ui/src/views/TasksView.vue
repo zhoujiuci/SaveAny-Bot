@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { ApiError, errorMessage, storagesApi, tasksApi, uploadsApi } from '../api'
 import { useRoute, useRouter } from 'vue-router'
 import AppIcon from '../components/AppIcon.vue'
+import FolderTabs from '../components/FolderTabs.vue'
 import LoadingButton from '../components/LoadingButton.vue'
 import PageHeader from '../components/PageHeader.vue'
 import PageLoading from '../components/PageLoading.vue'
@@ -671,126 +672,119 @@ function clearSelection() {
       </template>
     </PageHeader>
 
-    <section class="filter-panel" aria-label="任务筛选">
-      <div class="filter-row">
-        <span class="filter-label">{{ t('tasks.filters.status') }}</span>
-        <div class="filter-options">
-          <button
-            v-for="opt in statusOptions"
-            :key="`status-${opt.value}`"
-            class="filter-chip status-chip"
-            :class="{ active: statusFilter === opt.value }"
-            :data-status="opt.value || undefined"
-            type="button"
-            :aria-pressed="statusFilter === opt.value"
-            @click="chooseStatus(opt.value)"
-          >
-            <span v-if="opt.value" class="status-dot" aria-hidden="true"></span>
-            {{ opt.label }}
-          </button>
-        </div>
-        <div class="filter-meta">
-          <span v-if="loaded" class="count-pill">{{ t('tasks.count', { total }) }}</span>
-          <button class="btn small trash-button" type="button" @click="router.push('/trash')">
-            <AppIcon name="trash" :size="14" />
-            {{ t('tasks.trash.button') }}
-          </button>
-        </div>
-      </div>
-      <div class="filter-row">
-        <span class="filter-label">{{ t('tasks.filters.type') }}</span>
-        <div class="filter-options">
-          <button
-            v-for="opt in typeOptions"
-            :key="`type-${opt.value}`"
-            class="filter-chip"
-            :class="{ active: typeFilter === opt.value }"
-            type="button"
-            :aria-pressed="typeFilter === opt.value"
-            @click="chooseType(opt.value)"
-          >
-            {{ opt.label }}
-          </button>
-        </div>
-      </div>
-      <div v-if="showFailReasonFilter" class="filter-row">
-        <span class="filter-label wide">{{ t('tasks.filters.reason') }}</span>
-        <div class="filter-options">
-          <button
-            v-for="opt in failReasonOptions"
-            :key="`reason-${opt.value}`"
-            class="filter-chip"
-            :class="{ active: failReasonFilter === opt.value }"
-            type="button"
-            :aria-pressed="failReasonFilter === opt.value"
-            @click="chooseFailReason(opt.value)"
-          >
-            {{ opt.label }}
-          </button>
-        </div>
-      </div>
-    </section>
+    <div class="folder-section">
+      <FolderTabs
+        :items="statusOptions.map((opt) => ({ value: opt.value, label: opt.label, status: opt.value || undefined }))"
+        :model-value="statusFilter"
+        :aria-label="t('tasks.filters.status')"
+        @update:model-value="chooseStatus"
+      />
 
-    <div v-if="globalPaused" class="pause-banner" role="status">
-      <AppIcon name="pause" :size="16" />
-      <span>{{ t('tasks.pause.pausedBanner') }}</span>
-      <button class="btn small primary" type="button" :disabled="globalBusy" @click="toggleGlobalPause">
-        <AppIcon name="play" :size="14" />
-        {{ globalBusy ? t('tasks.pause.resuming') : t('tasks.pause.globalResume') }}
-      </button>
+      <div class="folder-panel">
+        <section class="filter-panel tasks-filter-panel" aria-label="任务筛选">
+          <div class="filter-row">
+            <span class="filter-label">{{ t('tasks.filters.type') }}</span>
+            <div class="filter-options">
+              <button
+                v-for="opt in typeOptions"
+                :key="`type-${opt.value}`"
+                class="filter-chip"
+                :class="{ active: typeFilter === opt.value }"
+                type="button"
+                :aria-pressed="typeFilter === opt.value"
+                @click="chooseType(opt.value)"
+              >
+                {{ opt.label }}
+              </button>
+            </div>
+            <div class="filter-meta">
+              <span v-if="loaded" class="count-pill">{{ t('tasks.count', { total }) }}</span>
+              <button class="btn small trash-button" type="button" @click="router.push('/trash')">
+                <AppIcon name="trash" :size="14" />
+                {{ t('tasks.trash.button') }}
+              </button>
+            </div>
+          </div>
+          <div v-if="showFailReasonFilter" class="filter-row">
+            <span class="filter-label wide">{{ t('tasks.filters.reason') }}</span>
+            <div class="filter-options">
+              <button
+                v-for="opt in failReasonOptions"
+                :key="`reason-${opt.value}`"
+                class="filter-chip"
+                :class="{ active: failReasonFilter === opt.value }"
+                type="button"
+                :aria-pressed="failReasonFilter === opt.value"
+                @click="chooseFailReason(opt.value)"
+              >
+                {{ opt.label }}
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <div v-if="globalPaused" class="pause-banner" role="status">
+          <AppIcon name="pause" :size="16" />
+          <span>{{ t('tasks.pause.pausedBanner') }}</span>
+          <button class="btn small primary" type="button" :disabled="globalBusy" @click="toggleGlobalPause">
+            <AppIcon name="play" :size="14" />
+            {{ globalBusy ? t('tasks.pause.resuming') : t('tasks.pause.globalResume') }}
+          </button>
+        </div>
+
+        <div v-if="selectedIds.length > 0 || retryInProgress" class="task-batch-toolbar">
+          <span class="task-batch-count">
+            {{ retryInProgress ? retryProgressText : t('tasks.batch.selected', { count: selectedIds.length }) }}
+          </span>
+          <div class="task-batch-actions">
+            <LoadingButton
+              class="small"
+              :loading="retryInProgress || batchAction === 'retry-selected'"
+              :disabled="batchBusy || (selectedIds.length === 0 && !retryInProgress)"
+              @click="retrySelected"
+            >
+              <AppIcon name="refresh" :size="14" />
+              {{ t('tasks.batch.retrySelected') }}
+            </LoadingButton>
+            <LoadingButton
+              class="small danger"
+              :loading="batchAction === 'delete-selected'"
+              :disabled="batchBusy || selectedIds.length === 0"
+              @click="deleteSelected"
+            >
+              <AppIcon name="trash" :size="14" />
+              {{ t('tasks.batch.deleteSelected') }}
+            </LoadingButton>
+            <button class="btn ghost small" type="button" :disabled="batchBusy" @click="clearSelection">
+              {{ t('tasks.batch.clearSelection') }}
+            </button>
+          </div>
+        </div>
+
+        <PageLoading v-if="!loaded" :rows="4" />
+        <TaskTable
+          v-else
+          :tasks="tasks"
+          :busy-id="busyId"
+          :selected-ids="selectedIds"
+          @update:selected-ids="selectedIds = $event"
+          @cancel="cancel"
+          @pause="pauseTask"
+          @resume="resumeTask"
+          @metadata="openMetadata"
+          @remove="remove"
+          @retry="retry"
+        />
+        <PaginationBar
+          v-if="loaded"
+          :total="total"
+          :page="page"
+          :page-size="pageSize"
+          @update:page="goPage"
+          @update:page-size="changePageSize"
+        />
+      </div>
     </div>
-
-    <div v-if="selectedIds.length > 0 || retryInProgress" class="task-batch-toolbar">
-      <span class="task-batch-count">
-        {{ retryInProgress ? retryProgressText : t('tasks.batch.selected', { count: selectedIds.length }) }}
-      </span>
-      <div class="task-batch-actions">
-        <LoadingButton
-          class="small"
-          :loading="retryInProgress || batchAction === 'retry-selected'"
-          :disabled="batchBusy || (selectedIds.length === 0 && !retryInProgress)"
-          @click="retrySelected"
-        >
-          <AppIcon name="refresh" :size="14" />
-          {{ t('tasks.batch.retrySelected') }}
-        </LoadingButton>
-        <LoadingButton
-          class="small danger"
-          :loading="batchAction === 'delete-selected'"
-          :disabled="batchBusy || selectedIds.length === 0"
-          @click="deleteSelected"
-        >
-          <AppIcon name="trash" :size="14" />
-          {{ t('tasks.batch.deleteSelected') }}
-        </LoadingButton>
-        <button class="btn ghost small" type="button" :disabled="batchBusy" @click="clearSelection">
-          {{ t('tasks.batch.clearSelection') }}
-        </button>
-      </div>
-    </div>
-
-    <PageLoading v-if="!loaded" :rows="4" />
-    <TaskTable
-      v-else
-      :tasks="tasks"
-      :busy-id="busyId"
-      :selected-ids="selectedIds"
-      @update:selected-ids="selectedIds = $event"
-      @cancel="cancel"
-      @pause="pauseTask"
-      @resume="resumeTask"
-      @metadata="openMetadata"
-      @remove="remove"
-      @retry="retry"
-    />
-    <PaginationBar
-      v-if="loaded"
-      :total="total"
-      :page="page"
-      :page-size="pageSize"
-      @update:page="goPage"
-      @update:page-size="changePageSize"
-    />
 
     <Teleport to="body">
       <Transition name="modal">

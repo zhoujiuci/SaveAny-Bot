@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch, type CSSProperties } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import { errorMessage } from '../api'
@@ -54,6 +54,81 @@ const currentPassword = ref('')
 const newPassword = ref('')
 const confirmPassword = ref('')
 const passwordBusy = ref(false)
+
+const navTrackEl = ref<HTMLElement | null>(null)
+const navTopHeight = ref(0)
+const navBottomHeight = ref(0)
+const navTopDuration = ref(0)
+const navBottomDuration = ref(0)
+const navReady = ref(false)
+let navObserver: ResizeObserver | null = null
+let navFirstFrame = 0
+let navSecondFrame = 0
+
+const navPaths = computed(() => navigation.flatMap((group) => group.items.map((item) => item.path)))
+
+function navBlockStyle(height: number, duration: number): CSSProperties {
+  return {
+    height: `${height}px`,
+    '--nav-duration': `${duration}ms`,
+  } as CSSProperties
+}
+
+function measureNav(animate: boolean) {
+  const track = navTrackEl.value
+  if (!track) return
+  const active = track.querySelector<HTMLElement>('.nav a.is-active')
+  if (!active) return
+  if (!animate) {
+    navTopDuration.value = 0
+    navBottomDuration.value = 0
+  }
+  const trackRect = track.getBoundingClientRect()
+  const activeRect = active.getBoundingClientRect()
+  // Keep the raw fractional CSS pixel values so the two blocks meet the active item edges exactly.
+  navTopHeight.value = Math.max(0, activeRect.top - trackRect.top)
+  navBottomHeight.value = Math.max(0, trackRect.bottom - activeRect.bottom)
+}
+
+watch(
+  () => route.path,
+  async (next, previous) => {
+    const oldIndex = navPaths.value.indexOf(previous)
+    const newIndex = navPaths.value.indexOf(next)
+    const movingDown = oldIndex >= 0 && newIndex >= 0 && newIndex > oldIndex
+    // Only height is animated: moving down uses 240ms on the bottom block and 420ms on the top block; moving up swaps them.
+    if (movingDown) {
+      navBottomDuration.value = 240
+      navTopDuration.value = 420
+    } else {
+      navTopDuration.value = 240
+      navBottomDuration.value = 420
+    }
+    await nextTick()
+    measureNav(true)
+  },
+)
+
+onMounted(() => {
+  void nextTick(() => {
+    measureNav(false)
+    navFirstFrame = requestAnimationFrame(() => {
+      navSecondFrame = requestAnimationFrame(() => {
+        navReady.value = true
+      })
+    })
+    if (typeof ResizeObserver !== 'undefined' && navTrackEl.value) {
+      navObserver = new ResizeObserver(() => measureNav(false))
+      navObserver.observe(navTrackEl.value)
+      const active = navTrackEl.value.querySelector('.nav a.is-active')
+      if (active) navObserver.observe(active)
+    }
+    if (document.fonts?.ready) {
+      void document.fonts.ready.then(() => measureNav(false))
+    }
+  })
+})
+
 const { invalidField, fail, clear, success } = useFormFeedback()
 
 watch(
@@ -118,7 +193,12 @@ function handleKeydown(event: KeyboardEvent) {
 }
 
 onMounted(() => window.addEventListener('keydown', handleKeydown))
-onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
+onUnmounted(() => {
+  window.removeEventListener('keydown', handleKeydown)
+  navObserver?.disconnect()
+  cancelAnimationFrame(navFirstFrame)
+  cancelAnimationFrame(navSecondFrame)
+})
 </script>
 
 <template>
@@ -140,19 +220,31 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
           </button>
         </div>
 
-        <nav class="nav" :aria-label="t('common.mainNavigation')">
-          <div v-for="group in navigation" :key="group.labelKey" class="nav-group">
-            <div class="nav-label">{{ t(group.labelKey) }}</div>
-            <RouterLink
-              v-for="item in group.items"
-              :key="item.path"
-              :to="item.path"
-              active-class="nav-prefix"
-              :class="{ 'is-active': route.path === item.path }"
-            >
-              <AppIcon :name="item.icon" :size="17" />
-              <span>{{ t(item.labelKey) }}</span>
-            </RouterLink>
+        <nav class="nav" :class="{ 'is-ready': navReady }" :aria-label="t('common.mainNavigation')">
+          <div ref="navTrackEl" class="nav-track">
+            <span
+              class="nav-bg nav-bg-top"
+              :style="navBlockStyle(navTopHeight, navTopDuration)"
+              aria-hidden="true"
+            ></span>
+            <span
+              class="nav-bg nav-bg-bottom"
+              :style="navBlockStyle(navBottomHeight, navBottomDuration)"
+              aria-hidden="true"
+            ></span>
+            <div v-for="group in navigation" :key="group.labelKey" class="nav-group">
+              <div class="nav-label">{{ t(group.labelKey) }}</div>
+              <RouterLink
+                v-for="item in group.items"
+                :key="item.path"
+                :to="item.path"
+                active-class="nav-prefix"
+                :class="{ 'is-active': route.path === item.path }"
+              >
+                <AppIcon :name="item.icon" :size="17" />
+                <span>{{ t(item.labelKey) }}</span>
+              </RouterLink>
+            </div>
           </div>
         </nav>
 

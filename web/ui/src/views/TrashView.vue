@@ -8,6 +8,7 @@ import { useToastStore } from '../stores/toasts'
 import type { TaskItem, TrashTaskCounts } from '../types'
 import { formatDateTime, readStoredPageSize, storePageSize, taskDisplayTitle, taskStatusLabel, taskStatusTone, taskTypeLabel } from '../utils'
 import AppIcon from '../components/AppIcon.vue'
+import FolderTabs from '../components/FolderTabs.vue'
 import LoadingButton from '../components/LoadingButton.vue'
 import PageHeader from '../components/PageHeader.vue'
 import PageLoading from '../components/PageLoading.vue'
@@ -86,6 +87,10 @@ function chooseStatus(value: TrashStatus) {
   statusFilter.value = value
   page.value = 1
   void load()
+}
+
+function onTabChange(value: string) {
+  chooseStatus(value as TrashStatus)
 }
 
 function goPage(next: number) {
@@ -202,110 +207,96 @@ onMounted(() => {
       </template>
     </PageHeader>
 
-    <section class="filter-panel" :aria-label="t('nav.trash')">
-      <div class="filter-row">
-        <span class="filter-label">{{ t('tasks.filters.status') }}</span>
-        <div class="filter-options">
-          <button
-            v-for="tab in tabs"
-            :key="`trash-${tab.value}`"
-            class="filter-chip status-chip"
-            :class="{ active: statusFilter === tab.value }"
-            :data-status="tab.value || undefined"
-            type="button"
-            :aria-pressed="statusFilter === tab.value"
-            @click="chooseStatus(tab.value)"
-          >
-            <span v-if="tab.value" class="status-dot" aria-hidden="true"></span>
-            {{ tab.label }}
-            <span class="filter-chip-count">{{ tab.count }}</span>
-          </button>
-        </div>
-        <div class="filter-meta">
-          <span v-if="loaded" class="count-pill">{{ t('tasks.trash.total', { total }) }}</span>
-        </div>
-      </div>
-    </section>
-
-    <PageLoading v-if="!loaded" :rows="4" />
-
-    <div v-else-if="tasks.length === 0" class="empty trash-empty">
-      <span class="empty-icon"><AppIcon name="inbox" :size="17" /></span>
-      <strong>{{ statusFilter ? t('tasks.trash.emptyFiltered') : t('tasks.trash.empty') }}</strong>
-    </div>
-
-    <template v-else>
-      <div class="table-wrap">
-        <table class="trash-table">
-          <thead>
-            <tr>
-              <th>{{ t('tasks.trash.task') }}</th>
-              <th>{{ t('tasks.trash.status') }}</th>
-              <th>{{ t('tasks.trash.type') }}</th>
-              <th>{{ t('tasks.trash.storagePath') }}</th>
-              <th>{{ t('tasks.trash.deletedAt') }}</th>
-              <th>{{ t('tasks.trash.actions') }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="task in tasks" :key="task.task_id">
-              <td>
-                <div class="trash-task-title">{{ taskDisplayTitle(task) }}</div>
-                <div class="trash-task-id mono">{{ task.task_id }}</div>
-                <div v-if="task.fail_reason" class="fail-reason">
-                  <span class="fail-reason-badge" :class="`reason-${task.fail_reason}`">
-                    {{ failReasonLabel(task.fail_reason) }}
-                  </span>
-                </div>
-              </td>
-              <td>
-                <span class="badge status" :class="taskStatusTone(task.status)">
-                  {{ taskStatusLabel(task.status) }}
-                </span>
-              </td>
-              <td>
-                <span class="trash-type">{{ taskTypeLabel(task.type) }}</span>
-              </td>
-              <td>
-                <div class="trash-storage">{{ task.storage_name || t('tasks.table.noStorage') }}</div>
-                <div class="trash-path">{{ task.path || t('tasks.table.rootPath') }}</div>
-              </td>
-              <td class="trash-time">{{ formatDateTime(task.deleted_at) }}</td>
-              <td>
-                <div class="actions trash-actions">
-                  <LoadingButton
-                    class="small"
-                    :loading="busyKey === `restore:${task.task_id}`"
-                    :disabled="!!busyKey || clearing"
-                    @click="restore(task.task_id)"
-                  >
-                    <AppIcon name="refresh" :size="14" />
-                    {{ t('tasks.trash.restore') }}
-                  </LoadingButton>
-                  <LoadingButton
-                    class="small danger"
-                    :loading="busyKey === `delete:${task.task_id}`"
-                    :disabled="!!busyKey || clearing"
-                    @click="deleteForever(task.task_id)"
-                  >
-                    <AppIcon name="trash" :size="14" />
-                    {{ t('tasks.trash.deleteForever') }}
-                  </LoadingButton>
-                </div>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-
-      <PaginationBar
-        :total="total"
-        :page="page"
-        :page-size="pageSize"
-        :loading="loading"
-        @update:page="goPage"
-        @update:page-size="changePageSize"
+    <div class="folder-section">
+      <FolderTabs
+        :items="tabs.map((tab) => ({ value: tab.value, label: tab.label, count: tab.count, status: tab.value || undefined }))"
+        :model-value="statusFilter"
+        :aria-label="t('tasks.filters.status')"
+        @update:model-value="onTabChange"
       />
-    </template>
+
+      <div class="folder-panel">
+        <PageLoading v-if="!loaded" :rows="4" />
+
+        <div v-else-if="tasks.length === 0" class="empty trash-empty">
+          <span class="empty-icon"><AppIcon name="inbox" :size="17" /></span>
+          <strong>{{ statusFilter ? t('tasks.trash.emptyFiltered') : t('tasks.trash.empty') }}</strong>
+        </div>
+
+        <template v-else>
+          <div class="table-wrap">
+            <table class="trash-table">
+              <thead>
+                <tr>
+                  <th>{{ t('tasks.trash.task') }}</th>
+                  <th>{{ t('tasks.trash.status') }}</th>
+                  <th>{{ t('tasks.trash.type') }}</th>
+                  <th>{{ t('tasks.trash.storagePath') }}</th>
+                  <th>{{ t('tasks.trash.deletedAt') }}</th>
+                  <th>{{ t('tasks.trash.actions') }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="task in tasks" :key="task.task_id">
+                  <td>
+                    <div class="trash-task-title">{{ taskDisplayTitle(task) }}</div>
+                    <div class="trash-task-id mono">{{ task.task_id }}</div>
+                    <div v-if="task.fail_reason" class="fail-reason">
+                      <span class="fail-reason-badge" :class="`reason-${task.fail_reason}`">
+                        {{ failReasonLabel(task.fail_reason) }}
+                      </span>
+                    </div>
+                  </td>
+                  <td>
+                    <span class="badge status" :class="taskStatusTone(task.status)">
+                      {{ taskStatusLabel(task.status) }}
+                    </span>
+                  </td>
+                  <td>
+                    <span class="trash-type">{{ taskTypeLabel(task.type) }}</span>
+                  </td>
+                  <td>
+                    <div class="trash-storage">{{ task.storage_name || t('tasks.table.noStorage') }}</div>
+                    <div class="trash-path">{{ task.path || t('tasks.table.rootPath') }}</div>
+                  </td>
+                  <td class="trash-time">{{ formatDateTime(task.deleted_at) }}</td>
+                  <td>
+                    <div class="actions trash-actions">
+                      <LoadingButton
+                        class="small"
+                        :loading="busyKey === `restore:${task.task_id}`"
+                        :disabled="!!busyKey || clearing"
+                        @click="restore(task.task_id)"
+                      >
+                        <AppIcon name="refresh" :size="14" />
+                        {{ t('tasks.trash.restore') }}
+                      </LoadingButton>
+                      <LoadingButton
+                        class="small danger"
+                        :loading="busyKey === `delete:${task.task_id}`"
+                        :disabled="!!busyKey || clearing"
+                        @click="deleteForever(task.task_id)"
+                      >
+                        <AppIcon name="trash" :size="14" />
+                        {{ t('tasks.trash.deleteForever') }}
+                      </LoadingButton>
+                    </div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <PaginationBar
+            :total="total"
+            :page="page"
+            :page-size="pageSize"
+            :loading="loading"
+            @update:page="goPage"
+            @update:page-size="changePageSize"
+          />
+        </template>
+      </div>
+    </div>
   </div>
 </template>

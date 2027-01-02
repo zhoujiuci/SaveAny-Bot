@@ -21,8 +21,20 @@
   background: var(--glass-bg);
   -webkit-backdrop-filter: blur(24px) saturate(180%);
   backdrop-filter: blur(24px) saturate(180%);
-  border-right: 0.5px solid var(--glass-border);
+  border-right: 0;
   box-shadow: inset -1px 0 0 var(--glass-highlight);
+}
+
+.sidebar::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1;
+  width: 0.5px;
+  background: var(--glass-border);
+  pointer-events: none;
 }
 
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
@@ -87,22 +99,63 @@
 }
 
 .nav {
+  position: relative;
+  z-index: 2;
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 18px;
   overflow-y: auto;
-  padding: 14px 10px 20px;
+  padding: 0;
+}
+
+.nav-track {
+  position: relative;
+  display: flex;
+  min-height: 100%;
+  flex: 1;
+  flex-direction: column;
+  gap: 18px;
+  padding: 14px 0 20px;
+}
+
+/* Vertical folder-tab background blocks: heights follow the active item boundaries and only animate height. */
+
+.nav-bg {
+  position: absolute;
+  right: 0;
+  left: 0;
+  z-index: 0;
+  background: var(--surface);
+  pointer-events: none;
+  will-change: height;
+}
+
+.nav-bg-top {
+  top: 0;
+  border-bottom-right-radius: 12px;
+}
+
+.nav-bg-bottom {
+  bottom: 0;
+  border-top-right-radius: 12px;
+}
+
+.nav.is-ready .nav-bg {
+  transition-property: height;
+  transition-duration: var(--nav-duration, 0ms);
+  transition-timing-function: var(--ease-sheet);
 }
 
 .nav-group {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   gap: 2px;
 }
 
 .nav-label {
-  padding: 0 10px;
+  padding: 0 16px 0 20px;
   margin-bottom: 5px;
   color: var(--text-2);
   font-size: 11px;
@@ -114,12 +167,13 @@
 .nav a {
   position: relative;
   display: flex;
+  width: 100%;
   align-items: center;
   gap: 10px;
   min-height: 36px;
-  padding: 0 10px;
+  padding: 0 16px 0 20px;
   color: var(--label);
-  border-radius: 8px;
+  border-radius: 0;
   font-size: 14px;
   font-weight: 500;
   transition:
@@ -140,8 +194,13 @@
 
 .nav a.is-active {
   color: var(--accent-text);
-  background: var(--accent-soft);
+  background: var(--bg-grouped);
+  border-radius: 12px 0 0 12px;
   font-weight: 600;
+}
+
+.nav a.is-active:hover {
+  background: var(--bg-grouped);
 }
 
 .nav a.is-active svg {
