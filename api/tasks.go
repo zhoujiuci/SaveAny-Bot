@@ -48,33 +48,37 @@ func (s *server) createTask(w http.ResponseWriter, r *http.Request) {
 	WriteJSON(w, http.StatusCreated, resp)
 }
 
-func (s *server) listTasks(w http.ResponseWriter, r *http.Request) {
-	query := r.URL.Query()
-	limit := 0
-	if raw := query.Get("limit"); raw != "" {
-		parsed, err := strconv.Atoi(raw)
-		if err != nil {
-			WriteError(w, http.StatusBadRequest, "invalid_request", "invalid limit")
-			return
+func parseListPagination(query map[string][]string) (limit, offset int, code string) {
+	get := func(key string) string {
+		values := query[key]
+		if len(values) == 0 {
+			return ""
 		}
-		if parsed < 0 {
-			WriteError(w, http.StatusBadRequest, "invalid_request", "invalid limit")
-			return
+		return values[0]
+	}
+	if raw := get("limit"); raw != "" {
+		parsed, err := strconv.Atoi(raw)
+		if err != nil || parsed < 0 {
+			return 0, 0, "invalid limit"
 		}
 		limit = parsed
 	}
-	offset := 0
-	if raw := query.Get("offset"); raw != "" {
+	if raw := get("offset"); raw != "" {
 		parsed, err := strconv.Atoi(raw)
-		if err != nil {
-			WriteError(w, http.StatusBadRequest, "invalid_request", "invalid offset")
-			return
-		}
-		if parsed < 0 {
-			WriteError(w, http.StatusBadRequest, "invalid_request", "invalid offset")
-			return
+		if err != nil || parsed < 0 {
+			return 0, 0, "invalid offset"
 		}
 		offset = parsed
+	}
+	return limit, offset, ""
+}
+
+func (s *server) listTasks(w http.ResponseWriter, r *http.Request) {
+	query := r.URL.Query()
+	limit, offset, invalid := parseListPagination(r.URL.Query())
+	if invalid != "" {
+		WriteError(w, http.StatusBadRequest, "invalid_request", invalid)
+		return
 	}
 	reason := strings.TrimSpace(query.Get("reason"))
 	if reason != "" && !database.IsValidFailReason(reason) {
@@ -298,27 +302,10 @@ func (s *server) deleteTask(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) listTrashTasks(w http.ResponseWriter, r *http.Request) {
 	query := r.URL.Query()
-	limit := 0
-	if raw := query.Get("limit"); raw != "" {
-		parsed, err := strconv.Atoi(raw)
-		if err != nil {
-			WriteError(w, http.StatusBadRequest, "invalid_request", "invalid limit")
-			return
-		}
-		limit = parsed
-	}
-	offset := 0
-	if raw := query.Get("offset"); raw != "" {
-		parsed, err := strconv.Atoi(raw)
-		if err != nil {
-			WriteError(w, http.StatusBadRequest, "invalid_request", "invalid offset")
-			return
-		}
-		if parsed < 0 {
-			WriteError(w, http.StatusBadRequest, "invalid_request", "invalid offset")
-			return
-		}
-		offset = parsed
+	limit, offset, invalid := parseListPagination(r.URL.Query())
+	if invalid != "" {
+		WriteError(w, http.StatusBadRequest, "invalid_request", invalid)
+		return
 	}
 	status := strings.TrimSpace(query.Get("status"))
 	if status == "all" {

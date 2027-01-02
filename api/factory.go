@@ -240,6 +240,9 @@ func (f *TaskFactory) createAria2Task(taskID string, createdAt time.Time, req *C
 
 	err = f.registerAndEnqueueTask(task, tasktype.TaskTypeAria2, stor.Name(), req.Path, req.Webhook)
 	if err != nil {
+		if _, removeErr := aria2Client.ForceRemove(context.WithoutCancel(f.ctx), gid); removeErr != nil {
+			log.Warnf("Failed to remove orphaned aria2 task %s: %v", gid, removeErr)
+		}
 		return nil, err
 	}
 

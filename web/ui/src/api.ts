@@ -126,7 +126,11 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   if (!text) {
     return undefined as T
   }
-  return JSON.parse(text) as T
+  try {
+    return JSON.parse(text) as T
+  } catch {
+    throw new ApiError(response.status, 'invalid_response', translate('errors.invalidResponse'))
+  }
 }
 
 function apiErrorFromResponse(status: number, raw: string): ApiError {

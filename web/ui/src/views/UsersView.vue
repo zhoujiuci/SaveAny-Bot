@@ -25,6 +25,7 @@ const formOpen = ref(false)
 const editing = ref<UserItem | null>(null)
 const enabledStorages = computed(() => storages.value.filter((storage) => storage.enable))
 const enabledUsers = computed(() => users.value.filter((user) => user.enabled).length)
+let dirsRequest = 0
 const defaultStorageOptions = computed(() => [
   { value: '', label: t('users.unset') },
   ...enabledStorages.value.map((storage) => ({ value: String(storage.storage_id), label: storage.name })),
@@ -95,6 +96,7 @@ function clearDefaultDir() {
 }
 
 function openCreate() {
+  dirsRequest++
   clear()
   editing.value = null
   Object.assign(form, {
@@ -125,10 +127,15 @@ async function openEdit(user: UserItem) {
   })
   formOpen.value = true
   userDirs.value = []
+  const request = ++dirsRequest
   try {
-    userDirs.value = await dirsApi.list(user.id)
+    const dirList = await dirsApi.list(user.id)
+    if (request !== dirsRequest || editing.value?.id !== user.id) return
+    userDirs.value = dirList
   } catch (err) {
-    toast.push(errorMessage(err), 'error', 6000)
+    if (request === dirsRequest) {
+      toast.push(errorMessage(err), 'error', 6000)
+    }
   }
 }
 

@@ -484,3 +484,49 @@
   margin-top: 8px;
 }
 
+/* Touch devices: keep a 44px minimum hit region (Apple HIG accessibility › Mobility). */
+@media (pointer: coarse) {
+  .btn,
+  .btn.small,
+  .btn.icon,
+  .btn.icon.small {
+    height: 44px;
+    min-height: 44px;
+  }
+
+  .btn.icon,
+  .btn.icon.small {
+    width: 44px;
+    padding: 0;
+  }
+
+  .field input,
+  .select-trigger {
+    height: 44px;
+  }
+
+  .filter-field .select-trigger {
+    height: 40px;
+  }
+
+  .select-option {
+    min-height: 44px;
+  }
+
+  .filter-chip {
+    height: 40px;
+    padding: 0 13px;
+  }
+
+  .nav a {
+    min-height: 44px;
+  }
+
+  .sidebar-close,
+  .toast-close {
+    width: 44px;
+    height: 44px;
+    justify-content: center;
+  }
+}
+

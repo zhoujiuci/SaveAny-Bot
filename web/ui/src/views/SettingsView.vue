@@ -45,6 +45,8 @@ const pathPickerInitial = ref('')
 const pathPickerTarget = ref<{ group: string; field: SettingsField } | null>(null)
 let scrollFrame = 0
 let navLock = false
+let disposed = false
+let loadSeq = 0
 
 function fieldKey(group: string, path: string): string {
   return `${group}:${path}`
@@ -55,8 +57,10 @@ function clone<T>(value: T): T {
 }
 
 async function load() {
+  const seq = ++loadSeq
   try {
     const all = await settingsApi.getAll()
+    if (seq !== loadSeq || disposed) return
     for (const group of settingsGroups) {
       values[group.key] = clone((all[group.key] ?? {}) as Record<string, unknown>)
       for (const key of Object.keys(invalid)) {
@@ -65,7 +69,9 @@ async function load() {
     }
     loaded.value = true
   } catch (err) {
-    toast.push(errorMessage(err), 'error', 6000)
+    if (seq === loadSeq && !disposed) {
+      toast.push(errorMessage(err), 'error', 6000)
+    }
   }
 }
 
@@ -103,6 +109,7 @@ function releaseNavLock() {
 onMounted(async () => {
   await load()
   await nextTick()
+  if (disposed) return
   updateActiveGroup()
   window.addEventListener('scroll', scheduleActiveGroupUpdate, { passive: true })
   window.addEventListener('resize', scheduleActiveGroupUpdate)
@@ -113,6 +120,7 @@ onMounted(async () => {
 })
 
 onUnmounted(() => {
+  disposed = true
   window.removeEventListener('scroll', scheduleActiveGroupUpdate)
   window.removeEventListener('resize', scheduleActiveGroupUpdate)
   window.removeEventListener('wheel', releaseNavLock)

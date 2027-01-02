@@ -32,6 +32,9 @@ const password = ref('')
 const settingsLoaded = ref(false)
 const sessionPickerOpen = ref(false)
 let timer: number | undefined
+let statusSeq = 0
+let lastFlowErrorKey = ''
+let lastStatusError = ''
 
 const token = ref('')
 const appId = ref(0)
@@ -118,19 +121,36 @@ function stepClass(step: number): string {
 }
 
 async function loadStatus() {
+  const seq = ++statusSeq
   try {
-    status.value = await telegramApi.status()
-    const flow = status.value.userbot.login
-    if (flow?.error) toast.push(flow.error, 'error', 6000)
+    const data = await telegramApi.status()
+    if (seq !== statusSeq) return
+    status.value = data
+    const flow = data.userbot.login
+    const flowError = flow?.error ?? ''
+    const flowErrorKey = flowError ? `${flow?.flow_id ?? ''}:${flowError}` : ''
+    if (flowErrorKey && flowErrorKey !== lastFlowErrorKey) {
+      toast.push(flowError, 'error', 6000)
+    }
+    lastFlowErrorKey = flowErrorKey
+    lastStatusError = ''
     if (flow?.state === 'done' && flow.flow_id !== syncedFlow.value) {
       syncedFlow.value = flow.flow_id
       toast.push(t('telegram.toasts.loginComplete'), 'success')
       await loadSettings()
     }
   } catch (err) {
-    toast.push(errorMessage(err), 'error', 6000)
+    if (seq === statusSeq) {
+      const message = errorMessage(err)
+      if (message !== lastStatusError) {
+        toast.push(message, 'error', 6000)
+      }
+      lastStatusError = message
+    }
   } finally {
-    statusLoaded.value = true
+    if (seq === statusSeq) {
+      statusLoaded.value = true
+    }
   }
 }
 
@@ -158,10 +178,13 @@ async function loadSettings() {
 }
 
 onMounted(async () => {
-  timer = window.setInterval(() => void loadStatus(), 2000)
+  timer = window.setInterval(() => {
+    if (!document.hidden) void loadStatus()
+  }, 2000)
   await Promise.all([loadStatus(), loadSettings()])
 })
 onUnmounted(() => {
+  statusSeq++
   if (timer) window.clearInterval(timer)
 })
 

@@ -151,12 +151,22 @@ tbody tr:hover {
   transition:
     background-color var(--dur-fast) var(--ease-sheet),
     color var(--dur-fast) var(--ease-sheet),
-    box-shadow var(--dur-fast) var(--ease-sheet);
+    box-shadow var(--dur-fast) var(--ease-sheet),
+    transform var(--dur-fast) var(--ease-out);
 }
 
 .filter-chip:hover {
   color: var(--text);
   background: var(--fill-2);
+}
+
+.filter-chip:active {
+  transform: scale(var(--scale-medium));
+}
+
+.filter-chip:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: -2px;
 }
 
 .filter-chip.active {

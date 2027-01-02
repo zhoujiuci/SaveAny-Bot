@@ -28,6 +28,9 @@ const setupTotal = 3
 const tasks = ref<TaskItem[]>([])
 const storages = ref<StorageRecord[]>([])
 let timer: number | undefined
+let loadSeq = 0
+let lastBotError = ''
+let lastLoadError = ''
 
 const activeTasks = computed(
   () => tasks.value.filter((task) => task.status === 'queued' || task.status === 'running').length,
@@ -107,10 +110,11 @@ const statusLine = computed(() => {
   })
 })
 async function load() {
+  const seq = ++loadSeq
   const onboardingRequest = onboardingApi
     .status()
     .then((data) => {
-      onboarding.value = data
+      if (seq === loadSeq) onboarding.value = data
     })
     .catch(() => {
       // The setup card is supplemental; dashboard data remains usable without it.
@@ -121,25 +125,40 @@ async function load() {
       tasksApi.list({ limit: 200 }),
       storagesApi.list(),
     ])
+    if (seq !== loadSeq) return
     status.value = statusData
     tasks.value = taskData.tasks ?? []
     storages.value = storageData
-    for (const message of [statusData.bot.error, statusData.userbot.error]) {
-      if (message) toast.push(message, 'error', 6000)
+    const botError = [statusData.bot.error, statusData.userbot.error].filter(Boolean).join('；')
+    if (botError && botError !== lastBotError) {
+      toast.push(botError, 'error', 6000)
     }
+    lastBotError = botError
+    lastLoadError = ''
   } catch (err) {
-    toast.push(errorMessage(err), 'error', 6000)
+    if (seq === loadSeq) {
+      const message = errorMessage(err)
+      if (message !== lastLoadError) {
+        toast.push(message, 'error', 6000)
+      }
+      lastLoadError = message
+    }
   } finally {
     await onboardingRequest
-    initialLoaded.value = true
+    if (seq === loadSeq) {
+      initialLoaded.value = true
+    }
   }
 }
 
 onMounted(() => {
   void load()
-  timer = window.setInterval(() => void load(), 10000)
+  timer = window.setInterval(() => {
+    if (!document.hidden) void load()
+  }, 10000)
 })
 onUnmounted(() => {
+  loadSeq++
   if (timer) window.clearInterval(timer)
 })
 </script>

@@ -103,9 +103,18 @@ watch(
   () => props.items.map((item) => `${item.value}:${item.label}:${item.count ?? ''}:${item.status ?? ''}`).join('|'),
   async () => {
     await nextTick()
+    observeTabs()
     measure(false)
   },
 )
+
+function observeTabs() {
+  if (!resizeObserver || !trackEl.value) return
+  resizeObserver.observe(trackEl.value)
+  trackEl.value.querySelectorAll<HTMLElement>('.folder-tab').forEach((tab) => {
+    resizeObserver?.observe(tab)
+  })
+}
 
 onMounted(async () => {
   await nextTick()
@@ -115,11 +124,9 @@ onMounted(async () => {
       ready.value = true
     })
   })
-  if (typeof ResizeObserver !== 'undefined' && trackEl.value) {
+  if (typeof ResizeObserver !== 'undefined') {
     resizeObserver = new ResizeObserver(() => measure(false))
-    resizeObserver.observe(trackEl.value)
-    const active = trackEl.value.querySelector('.folder-tab.active')
-    if (active) resizeObserver.observe(active)
+    observeTabs()
   }
   if (document.fonts?.ready) {
     void document.fonts.ready.then(() => measure(false))

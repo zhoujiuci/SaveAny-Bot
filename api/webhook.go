@@ -47,6 +47,16 @@ func SendWebhook(ctx context.Context, payload *WebhookPayload) {
 		const maxAttempts = 3
 		const requestTimeout = 30 * time.Second
 		backoff := 100 * time.Millisecond
+		wait := func(delay time.Duration) bool {
+			timer := time.NewTimer(delay)
+			defer timer.Stop()
+			select {
+			case <-ctx.Done():
+				return false
+			case <-timer.C:
+				return true
+			}
+		}
 		for i := range maxAttempts {
 			reqCtx, cancel := context.WithTimeout(ctx, requestTimeout)
 			req, err := http.NewRequestWithContext(reqCtx, http.MethodPost, webhookURL, bytes.NewBuffer(payloadBytes))
@@ -63,8 +73,8 @@ func SendWebhook(ctx context.Context, payload *WebhookPayload) {
 			cancel()
 			if err != nil {
 				logger.Warnf("Webhook request failed (attempt %d/%d): %v", i+1, maxAttempts, err)
-				if i < maxAttempts-1 {
-					time.Sleep(backoff)
+				if i < maxAttempts-1 && !wait(backoff) {
+					return
 				}
 				backoff *= 4
 				continue
@@ -77,8 +87,8 @@ func SendWebhook(ctx context.Context, payload *WebhookPayload) {
 			}
 
 			logger.Warnf("Webhook returned non-2xx status (attempt %d/%d): %d", i+1, maxAttempts, resp.StatusCode)
-			if i < maxAttempts-1 {
-				time.Sleep(backoff)
+			if i < maxAttempts-1 && !wait(backoff) {
+				return
 			}
 			backoff *= 4
 		}

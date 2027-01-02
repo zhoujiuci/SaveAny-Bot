@@ -39,6 +39,7 @@ const PAGE_SIZE_STORAGE_KEY = 'saveany.tasks.pageSize'
 const page = ref(1)
 const pageSize = ref(readStoredPageSize(PAGE_SIZE_STORAGE_KEY, 20))
 let loadSeq = 0
+let lastLoadError = ''
 const statusFilter = ref('')
 const typeFilter = ref('')
 const failReasonFilter = ref('')
@@ -176,9 +177,14 @@ async function load() {
     }
     const visible = new Set(tasks.value.map((task) => task.task_id))
     selectedIds.value = selectedIds.value.filter((id) => visible.has(id))
+    lastLoadError = ''
   } catch (err) {
     if (seq === loadSeq) {
-      toast.push(errorMessage(err), 'error', 6000)
+      const message = errorMessage(err)
+      if (message !== lastLoadError) {
+        toast.push(message, 'error', 6000)
+      }
+      lastLoadError = message
     }
   } finally {
     if (seq === loadSeq) {
@@ -197,7 +203,9 @@ async function loadStorages() {
 
 function schedule() {
   if (timer) window.clearInterval(timer)
-  timer = window.setInterval(() => void load(), 2000)
+  timer = window.setInterval(() => {
+    if (!document.hidden) void load()
+  }, 2000)
 }
 
 async function consumeCreateIntent() {
@@ -220,6 +228,7 @@ onMounted(async () => {
   await consumeCreateIntent()
 })
 onUnmounted(() => {
+  loadSeq++
   if (timer) window.clearInterval(timer)
   if (retryPollTimer) window.clearTimeout(retryPollTimer)
   retryPollSeq++
@@ -379,7 +388,8 @@ async function toggleGlobalPause() {
   }
 }
 
-async function retry(taskId: string) {  const confirmed = await confirm.ask({
+async function retry(taskId: string) {
+  const confirmed = await confirm.ask({
     title: t('tasks.confirm.retryTitle'),
     message: t('tasks.confirm.retryMessage'),
     confirmText: t('tasks.confirm.retryConfirm'),

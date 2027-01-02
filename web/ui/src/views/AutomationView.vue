@@ -30,6 +30,8 @@ const watches = ref<UserWatch[]>([])
 const loaded = ref(false)
 const refreshing = ref(false)
 const syncing = ref(false)
+let automationSeq = 0
+let suppressSelectionLoad = false
 
 const selectedUser = computed(() => users.value.find((user) => user.id === selectedId.value) ?? null)
 const userOptions = computed(() =>
@@ -80,11 +82,16 @@ async function loadUsers() {
   users.value = userList
   storages.value = storageList
   if (selectedId.value === null || !userList.some((user) => user.id === selectedId.value)) {
-    selectedId.value = userList[0]?.id ?? null
+    const nextId = userList[0]?.id ?? null
+    if (nextId !== selectedId.value) {
+      suppressSelectionLoad = true
+      selectedId.value = nextId
+    }
   }
 }
 
 async function loadAutomation() {
+  const seq = ++automationSeq
   if (!selectedUser.value) {
     dirs.value = []
     rules.value = []
@@ -92,21 +99,32 @@ async function loadAutomation() {
     return
   }
   const id = selectedUser.value.id
-  const [dirList, ruleList, watchList] = await Promise.all([
-    dirsApi.list(id),
-    rulesApi.list(id),
-    watchesApi.list(id),
-  ])
-  dirs.value = dirList
-  rules.value = ruleList
-  watches.value = watchList
+  try {
+    const [dirList, ruleList, watchList] = await Promise.all([
+      dirsApi.list(id),
+      rulesApi.list(id),
+      watchesApi.list(id),
+    ])
+    if (seq !== automationSeq || selectedUser.value?.id !== id) return
+    dirs.value = dirList
+    rules.value = ruleList
+    watches.value = watchList
+  } catch (err) {
+    if (seq === automationSeq) {
+      toast.push(errorMessage(err), 'error', 6000)
+    }
+  }
+}
+
+async function reloadAutomation() {
+  await loadAutomation()
 }
 
 async function refresh() {
   refreshing.value = true
   try {
     await loadUsers()
-    await loadAutomation()
+    await reloadAutomation()
   } catch (err) {
     toast.push(errorMessage(err), 'error', 6000)
   } finally {
@@ -116,12 +134,12 @@ async function refresh() {
 }
 
 onMounted(refresh)
-watch(selectedId, async () => {
-  try {
-    await loadAutomation()
-  } catch (err) {
-    toast.push(errorMessage(err), 'error', 6000)
+watch(selectedId, () => {
+  if (suppressSelectionLoad) {
+    suppressSelectionLoad = false
+    return
   }
+  void loadAutomation()
 })
 
 async function addDir() {
