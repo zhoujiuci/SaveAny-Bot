@@ -681,31 +681,17 @@ function clearSelection() {
       />
 
       <div class="folder-panel">
-        <section class="filter-panel tasks-filter-panel" aria-label="任务筛选">
-          <div class="filter-row">
-            <span class="filter-label">{{ t('tasks.filters.type') }}</span>
-            <div class="filter-options">
-              <button
-                v-for="opt in typeOptions"
-                :key="`type-${opt.value}`"
-                class="filter-chip"
-                :class="{ active: typeFilter === opt.value }"
-                type="button"
-                :aria-pressed="typeFilter === opt.value"
-                @click="chooseType(opt.value)"
-              >
-                {{ opt.label }}
-              </button>
-            </div>
-            <div class="filter-meta">
-              <span v-if="loaded" class="count-pill">{{ t('tasks.count', { total }) }}</span>
-              <button class="btn small trash-button" type="button" @click="router.push('/trash')">
-                <AppIcon name="trash" :size="14" />
-                {{ t('tasks.trash.button') }}
-              </button>
-            </div>
-          </div>
-          <div v-if="showFailReasonFilter" class="filter-row">
+        <div class="folder-subtabs">
+          <FolderTabs
+            :items="typeOptions.map((opt) => ({ value: opt.value, label: opt.label }))"
+            :model-value="typeFilter"
+            :aria-label="t('tasks.filters.type')"
+            @update:model-value="chooseType"
+          />
+        </div>
+
+        <div class="tasks-panel-head">
+          <div v-if="showFailReasonFilter" class="tasks-reason-group">
             <span class="filter-label wide">{{ t('tasks.filters.reason') }}</span>
             <div class="filter-options">
               <button
@@ -721,7 +707,14 @@ function clearSelection() {
               </button>
             </div>
           </div>
-        </section>
+          <div class="filter-meta">
+            <span v-if="loaded" class="count-pill">{{ t('tasks.count', { total }) }}</span>
+            <button class="btn small trash-button" type="button" @click="router.push('/trash')">
+              <AppIcon name="trash" :size="14" />
+              {{ t('tasks.trash.button') }}
+            </button>
+          </div>
+        </div>
 
         <div v-if="globalPaused" class="pause-banner" role="status">
           <AppIcon name="pause" :size="16" />

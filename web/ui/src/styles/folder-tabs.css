@@ -141,11 +141,31 @@
 
 /* Tasks page: secondary filters live inside the folder panel under the status tabs. */
 
-.folder-panel > .tasks-filter-panel {
-  background: transparent;
-  border: 0;
+.folder-subtabs {
+  background: var(--bg-grouped);
+}
+
+.tasks-panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px 12px;
+  padding: 10px 14px;
   border-bottom: 0.5px solid var(--line);
-  border-radius: 0;
+}
+
+.tasks-reason-group {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 320px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.tasks-reason-group .filter-options {
+  flex: 1 1 240px;
 }
 
 .folder-panel > .pause-banner {
